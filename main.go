@@ -30,6 +30,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -70,7 +71,7 @@ func run(args []string) int {
 	}
 	config := loadKubeconfig(line)
 	c := &Cluster{Rand: r, Now: now, Day: -1, Context: config.CurrentContext}
-	if typed := flagValue(line, "--context"); typed != "" {
+	if typed := flagValue(line, flagContext); typed != "" {
 		c.Context = typed
 	}
 	if flagValue(line, "--server", "-s", "--cluster") != "" {
@@ -89,12 +90,14 @@ func run(args []string) int {
 		})
 	}
 
-	if own == "about" {
+	switch own {
+	case "":
+	case "about":
 		fmt.Println(asInvoked(about, invokedAs))
 		return 0
-	} else if own == "gift" {
+	case "gift":
 		return gift(c, rest, config, update)
-	} else if own != "" {
+	default:
 		var lines []string
 		update(func() {
 			switch own {
@@ -157,7 +160,7 @@ func run(args []string) int {
 
 	cmd := kubectlCommand(kubectl, args)
 	var output *seen
-	deleting, restarting := Verb(args) == "delete", commandOf(args) == "rollout restart"
+	deleting, restarting := Verb(args) == verbDelete, commandOf(args) == "rollout restart"
 	if listens(args) || deleting || restarting {
 		// She reads along: every byte still goes to the terminal as it
 		// comes, and she only reads the output of the command you typed.
@@ -178,7 +181,7 @@ func run(args []string) int {
 		})
 		say(lines)
 	})
-	if waiting != nil && waiting.finish(code, waits(args)) {
+	if waiting != nil && waiting.finish(code) {
 		update(func() { c.State.Restart = nil })
 	}
 	if err != nil {
@@ -190,7 +193,7 @@ func run(args []string) int {
 		deleted := deletedInOutput(args, output.String())
 		gone := deleted
 		if code == 0 && !dryRun(args) {
-			gone = append(gone[:len(gone):len(gone)], deletedObjects(args)...)
+			gone = append(slices.Clip(gone), deletedObjects(args)...)
 		}
 		if len(gone) > 0 {
 			update(func() {
@@ -243,8 +246,10 @@ func gift(c *Cluster, args []string, config kubeconfig, update func(func())) int
 	if err != nil {
 		return wrapperError(err)
 	}
-	g := GiftList{Context: c.Context, Kubeconfig: flagValue(args, "--kubeconfig"), Namespace: ns, All: all,
-		Now: time.Now(), Run: kubectlRunner(kubectl, foregroundCall, maxGiftOutput), Dial: servingCertEnd}
+	g := GiftList{
+		Context: c.Context, Kubeconfig: flagValue(args, flagKubeconfig), Namespace: ns, All: all,
+		Now: time.Now(), Run: kubectlRunner(kubectl, foregroundCall, maxGiftOutput), Dial: servingCertEnd,
+	}
 	g.Endpoint, _ = config.endpoint(c.Context)
 	wishes := g.Collect()
 	say(wishes.Lines())

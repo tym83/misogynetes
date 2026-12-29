@@ -47,7 +47,7 @@ func TestSheRecallsWithExactDates(t *testing.T) {
 	// date is always the real one.
 	c.State.RecalledAt = nil
 	n := 0
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		for _, l := range c.recall([]string{"apply", "-f", "x.yaml"}) {
 			n++
 			if !strings.Contains(l, "March 3 at 14:02") || !strings.Contains(l, "deployment/web (prod)") {
@@ -100,7 +100,7 @@ func TestMemoryIsBounded(t *testing.T) {
 	if len(c.State.Deletions) != 2 || c.State.Deletions[0].Name != "kept" || c.State.Deletions[1].Name != "new" {
 		t.Fatalf("kept %+v", c.State.Deletions)
 	}
-	for i := 0; i < maxDeletions; i++ {
+	for range maxDeletions {
 		c.noteDeleted([]string{"/pod/p"})
 	}
 	if len(c.State.Deletions) != maxDeletions {
@@ -142,7 +142,7 @@ esac
 			t.Errorf("deletion %d: %v", i, d)
 		}
 	}
-	always := append(env, "MISOGYNETES=always")
+	always := []string{env[0], "MISOGYNETES=always"}
 	_, said, _ := s.run(always, "remember")
 	if !strings.Contains(said, "deployment/web (prod)") || !strings.Contains(said, "pod/stuck") {
 		t.Errorf("remember: %q", said)

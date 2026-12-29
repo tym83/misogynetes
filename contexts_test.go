@@ -100,7 +100,7 @@ func TestRefusedChangeStillGetsItsWarning(t *testing.T) {
 	in(c, "staging", 0, "get", "pods")
 	c.Context = "prod"
 	c.Observe(getPods, crashTable)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		p := c.Before(delWeb)
 		if p.Run != (i == 1) || !contains(p.Say, "is for prod; your last command went to staging") {
 			t.Errorf("try %d: %+v", i, p)
@@ -228,5 +228,32 @@ func TestEveryContextOnItsOwn(t *testing.T) {
 	}
 	if c.State.Talk == nil || !c.State.Talk.Done || len(c.State.OtherTalks) != 1 {
 		t.Errorf("after both: %+v %+v", c.State.Talk, c.State.OtherTalks)
+	}
+}
+
+// The CA to verify the API server with: inline, or a path relative to the
+// kubeconfig it is in.
+func TestEndpointCA(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "ca.crt"), []byte("from the file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(dir, "config")
+	if err := os.WriteFile(cfg, []byte(`
+contexts:
+- {name: file, context: {cluster: file}}
+- {name: data, context: {cluster: data}}
+clusters:
+- {name: file, cluster: {server: 'https://a', certificate-authority: ca.crt}}
+- {name: data, cluster: {server: 'https://b', certificate-authority-data: aW5saW5l, insecure-skip-tls-verify: true}}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := loadKubeconfig([]string{"--kubeconfig", cfg})
+	if e, ok := k.endpoint("file"); !ok || string(e.ca) != "from the file" || e.insecure {
+		t.Errorf("file: %+v", e)
+	}
+	if e, ok := k.endpoint("data"); !ok || string(e.ca) != "inline" || !e.insecure {
+		t.Errorf("data: %+v", e)
 	}
 }

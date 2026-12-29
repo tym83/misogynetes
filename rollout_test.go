@@ -89,8 +89,8 @@ func TestProgressOnlyWithYourOwnIdentity(t *testing.T) {
 	} {
 		calls = 0
 		r.Args = strings.Fields(args)
-		if _, ok := r.progress(rolloutTarget(r.Args)); calls != want || ok != (want == 1) {
-			t.Errorf("%s: %d calls, %v", args, calls, ok)
+		if p := r.progress(rolloutTarget(r.Args)); calls != want || (p != nil) != (want == 1) {
+			t.Errorf("%s: %d calls, %v", args, calls, p)
 		}
 	}
 }
@@ -160,18 +160,20 @@ func TestFiveMinutes(t *testing.T) {
 
 func TestReadyLate(t *testing.T) {
 	var said []string
-	f := &follower{object: "/deployment/web", since: time.Now().Add(-6 * time.Minute), suffix: " so far",
+	f := &follower{
+		object: "/deployment/web", since: time.Now().Add(-6 * time.Minute), suffix: " so far",
 		rollout: Rollout{Context: "prod", Run: func([]string) (string, string, int) { return "", "", 1 }},
-		say:     func(l string) { said = append(said, l) }, done: make(chan struct{})}
-	if !f.finish(0, true) || len(said) != 1 || !strings.HasPrefix(said[0], readyLate) || !strings.Contains(said[0], "6m0s") {
+		say:     func(l string) { said = append(said, l) }, done: make(chan struct{}),
+	}
+	if !f.finish(0) || len(said) != 1 || !strings.HasPrefix(said[0], readyLate) || !strings.Contains(said[0], "6m0s") {
 		t.Errorf("%q", said)
 	}
 	f.done, said = make(chan struct{}), nil
-	if f.finish(130, true) || len(said) != 0 {
+	if f.finish(130) || len(said) != 0 {
 		t.Errorf("interrupted: %q", said)
 	}
-	f.done = make(chan struct{})
-	if f.finish(0, false) || len(said) != 0 {
+	f.done, f.rollout.Args = make(chan struct{}), []string{"rollout", "status", "-f", "x", "--watch=false"}
+	if f.finish(0) || len(said) != 0 {
 		t.Errorf("claims to be ready without knowing: %q", said)
 	}
 }

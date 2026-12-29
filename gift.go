@@ -19,7 +19,9 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -92,7 +94,7 @@ func (c *Cluster) giftHint() string {
 	if c.today(g.HintAt) || (g.ToldAt != nil && c.recent(*g.ToldAt, giftEnough)) {
 		return ""
 	}
-	line := ""
+	var line string
 	switch {
 	case now.Month() == time.December && now.Day() == 31:
 		line = giftTomorrow
@@ -137,9 +139,15 @@ type GiftList struct {
 // foregroundResources are what she reads when you ask her something: for
 // the list and for a rollout. Never secrets, never configmaps.
 var foregroundResources = map[string]bool{
-	"pods": true, "deployments": true, "statefulsets": true, "daemonsets": true,
+	pods: true, deployments: true, statefulsets: true, daemonsets: true,
 	"poddisruptionbudgets": true, "persistentvolumeclaims": true, "certificates.cert-manager.io": true,
 }
+
+// rawFlag asks the API server for a path as it is.
+const rawFlag = "--raw"
+
+// foregroundFlags are the flags with a value she uses in those calls.
+var foregroundFlags = map[string]bool{flagKubeconfig: true, flagTimeout: true, "-n": true, "-o": true, rawFlag: true}
 
 var statsPath = regexp.MustCompile(`^/api/v1/nodes/[a-z0-9]([a-z0-9.-]*[a-z0-9])?/proxy/stats/summary$`)
 
@@ -148,36 +156,41 @@ var statsPath = regexp.MustCompile(`^/api/v1/nodes/[a-z0-9]([a-z0-9.-]*[a-z0-9])
 // kubelet's volume statistics, pinned to an explicit context. Every flag is
 // accounted for; anything else is never run.
 func foregroundCall(args []string) bool {
-	if len(args) < 4 || args[0] != "--context" || args[1] == "" {
+	if len(args) < 4 || args[0] != flagContext || args[1] == "" {
 		return false
 	}
-	var words []string
-	raw := ""
-	for i := 2; i < len(args); i++ {
-		switch a := args[i]; a {
-		case "--kubeconfig", "--request-timeout", "-n", "-o", "--raw":
-			i++
-			if i == len(args) || args[i] == "" {
-				return false
-			}
-			if a == "--raw" {
-				raw = args[i]
-			}
-		case "-A":
-		default:
-			if strings.HasPrefix(a, "-") {
-				return false
-			}
-			words = append(words, a)
-		}
-	}
-	if len(words) == 0 || words[0] != "get" {
+	words, raw, ok := foregroundWords(args[2:])
+	if !ok || len(words) == 0 || words[0] != verbGet {
 		return false
 	}
 	if raw != "" {
 		return len(words) == 1 && (raw == "/metrics" || statsPath.MatchString(raw))
 	}
 	return (len(words) == 2 || len(words) == 3) && foregroundResources[words[1]]
+}
+
+// foregroundWords are the words of such a call and the path after "--raw".
+// It is not ok with a flag she never uses or one without its value.
+func foregroundWords(args []string) (words []string, raw string, ok bool) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case foregroundFlags[a]:
+			i++
+			if i >= len(args) || args[i] == "" {
+				return nil, "", false
+			}
+			if a == rawFlag {
+				raw = args[i]
+			}
+		case a == "-A":
+		case strings.HasPrefix(a, "-"):
+			return nil, "", false
+		default:
+			words = append(words, a)
+		}
+	}
+	return words, raw, true
 }
 
 // --- what she reads; anything not named here is not decoded ---
@@ -339,11 +352,11 @@ func (r *findings) notRead(what, stderr string) {
 }
 
 func (g GiftList) call(what ...string) (string, string, int) {
-	args := []string{"--context", g.Context}
+	args := []string{flagContext, g.Context}
 	if g.Kubeconfig != "" {
-		args = append(args, "--kubeconfig", g.Kubeconfig)
+		args = append(args, flagKubeconfig, g.Kubeconfig)
 	}
-	args = append(append(args, "--request-timeout", "15s", "get"), what...)
+	args = append(append(args, flagTimeout, "15s", verbGet), what...)
 	return g.Run(args)
 }
 
@@ -380,10 +393,10 @@ func (g GiftList) Collect() Wishes {
 	var deprecated, serving []Want
 	var deploys, stateful, daemons []workloadLite
 	parallel(
-		func() { r.pods, _ = items[podLite](g, r, "pods") },
-		func() { deploys, _ = items[workloadLite](g, r, "deployments") },
-		func() { stateful, _ = items[workloadLite](g, r, "statefulsets") },
-		func() { daemons, _ = items[workloadLite](g, r, "daemonsets") },
+		func() { r.pods, _ = items[podLite](g, r, pods) },
+		func() { deploys, _ = items[workloadLite](g, r, deployments) },
+		func() { stateful, _ = items[workloadLite](g, r, statefulsets) },
+		func() { daemons, _ = items[workloadLite](g, r, daemonsets) },
 		func() { r.pdbs, r.pdbsOK = items[pdbLite](g, r, "poddisruptionbudgets") },
 		func() { r.claims, _ = items[claimLite](g, r, "persistentvolumeclaims") },
 		func() { r.certs, _ = items[certificateLite](g, r, "certificates.cert-manager.io") },
@@ -396,14 +409,14 @@ func (g GiftList) Collect() Wishes {
 		}
 		return Wishes{APIError: r.wishes.APIError}
 	}
-	r.loads["deployment"], r.loads["statefulset"], r.loads["daemonset"] = deploys, stateful, daemons
+	r.loads[deployment], r.loads[statefulset], r.loads[daemonset] = deploys, stateful, daemons
 
 	w := &r.wishes
 	w.Wants = append(w.Wants, g.volumes(r)...)
 	w.Wants = append(w.Wants, serving...)
 	w.Wants = append(w.Wants, g.certificates(r)...)
 	w.Wants = append(w.Wants, deprecated...)
-	for _, kind := range []string{"deployment", "statefulset", "daemonset"} {
+	for _, kind := range []string{deployment, statefulset, daemonset} {
 		for _, l := range r.loads[kind] {
 			w.Wants = append(w.Wants, g.workload(r, kind, l)...)
 		}
@@ -417,15 +430,14 @@ func (g GiftList) Collect() Wishes {
 func parallel(fs ...func()) {
 	var wg sync.WaitGroup
 	for _, f := range fs {
-		wg.Add(1)
-		go func() { defer wg.Done(); f() }()
+		wg.Go(f)
 	}
 	wg.Wait()
 }
 
 // kubectl is the start of a command to look with: the same context, always.
 func (g GiftList) kubectl(ns string) string {
-	cmd := "kubectl"
+	cmd := kubectlName
 	if g.Kubeconfig != "" {
 		cmd += " --kubeconfig " + shellQuote(g.Kubeconfig)
 	}
@@ -444,7 +456,7 @@ func (g GiftList) want(kind string, m metaLite, why, look string) []Want {
 		return nil
 	}
 	if look == "" {
-		look = g.kubectl(m.Namespace) + " describe " + kind + " " + m.Name
+		look = g.kubectl(m.Namespace) + " " + verbDescribe + " " + kind + " " + m.Name
 	}
 	return []Want{{Object: o, Why: why, Look: look}}
 }
@@ -455,7 +467,7 @@ func (g GiftList) workload(r *findings, kind string, l workloadLite) []Want {
 	if l.Spec.Replicas != nil {
 		replicas = *l.Spec.Replicas
 	}
-	if g.skip(l.Metadata) || (kind != "daemonset" && replicas == 0) {
+	if g.skip(l.Metadata) || (kind != daemonset && replicas == 0) {
 		return nil
 	}
 	spec := l.Spec.Template.Spec
@@ -471,7 +483,7 @@ func (g GiftList) workload(r *findings, kind string, l workloadLite) []Want {
 	}
 	why = append(why, looseImages(spec)...)
 	rest := len(why)
-	if kind != "daemonset" && replicas == 1 && r.pdbsOK && !budgeted(r.pdbs, l) {
+	if kind != daemonset && replicas == 1 && r.pdbsOK && !budgeted(r.pdbs, l) {
 		why = append(why, "one replica and no PodDisruptionBudget")
 	}
 	if len(why) == 0 {
@@ -479,7 +491,7 @@ func (g GiftList) workload(r *findings, kind string, l workloadLite) []Want {
 	}
 	look := ""
 	if rest == 0 {
-		look = g.kubectl(l.Metadata.Namespace) + " get " + kind + "s,poddisruptionbudgets"
+		look = g.kubectl(l.Metadata.Namespace) + " " + verbGet + " " + kind + "s,poddisruptionbudgets"
 	}
 	return g.want(kind, l.Metadata, strings.Join(why, ", "), look)
 }
@@ -551,7 +563,7 @@ func loose(image string) bool {
 
 // barePod is a pod nobody would bring back.
 func (g GiftList) barePod(p podLite) []Want {
-	if g.skip(p.Metadata) || len(p.Metadata.OwnerReferences) > 0 || (p.Status.Phase != "Running" && p.Status.Phase != "Pending") {
+	if g.skip(p.Metadata) || len(p.Metadata.OwnerReferences) > 0 || (p.Status.Phase != "Running" && p.Status.Phase != phasePending) {
 		return nil
 	}
 	why := append([]string{"no owner, so nobody brings it back"}, missingLimits(p.Spec)...)
@@ -567,7 +579,7 @@ func (g GiftList) volumes(r *findings) []Want {
 			continue
 		}
 		switch c.Status.Phase {
-		case "Pending":
+		case phasePending:
 			wants = append(wants, g.want("persistentvolumeclaim", c.Metadata, "Pending for "+span(g.Now.Sub(c.Metadata.CreationTimestamp)), "")...)
 		case "Lost":
 			wants = append(wants, g.want("persistentvolumeclaim", c.Metadata, "Lost: its volume is gone", "")...)
@@ -579,15 +591,26 @@ func (g GiftList) volumes(r *findings) []Want {
 // statsSummary is the volume part of a kubelet's /stats/summary.
 type statsSummary struct {
 	Pods []struct {
-		Volume []struct {
-			UsedBytes      *uint64 `json:"usedBytes"`
-			AvailableBytes *uint64 `json:"availableBytes"`
-			PVCRef         *struct {
-				Name      string `json:"name"`
-				Namespace string `json:"namespace"`
-			} `json:"pvcRef"`
-		} `json:"volume"`
+		Volume []volumeStats `json:"volume"`
 	} `json:"pods"`
+}
+
+type volumeStats struct {
+	UsedBytes      *uint64 `json:"usedBytes"`
+	AvailableBytes *uint64 `json:"availableBytes"`
+	PVCRef         *struct {
+		Name      string `json:"name"`
+		Namespace string `json:"namespace"`
+	} `json:"pvcRef"`
+}
+
+// full is how full a claim's volume is, in percent. It is not known for a
+// volume without a claim or without numbers.
+func (v volumeStats) full() (percent uint64, known bool) {
+	if v.PVCRef == nil || v.UsedBytes == nil || v.AvailableBytes == nil || *v.UsedBytes+*v.AvailableBytes == 0 {
+		return 0, false
+	}
+	return *v.UsedBytes * 100 / (*v.UsedBytes + *v.AvailableBytes), true
 }
 
 // fullVolumes asks the kubelets of the pods with claims how full those are.
@@ -598,55 +621,28 @@ func (g GiftList) fullVolumes(r *findings) []Want {
 			mine[c.Metadata.Namespace+"/"+c.Metadata.Name] = c.Metadata
 		}
 	}
-	nodes := map[string]bool{}
-	for _, p := range r.pods {
-		for _, v := range p.Spec.Volumes {
-			if v.PersistentVolumeClaim != nil && p.Spec.NodeName != "" && !g.skip(p.Metadata) {
-				nodes[p.Spec.NodeName] = true
-			}
-		}
-	}
-	names := sortedKeys(nodes)
-	if over := len(names) - maxStatsNodes; over > 0 {
-		names = names[:maxStatsNodes]
+	nodes := g.claimNodes(r.pods)
+	if over := len(nodes) - maxStatsNodes; over > 0 {
+		nodes = nodes[:maxStatsNodes]
 		r.wishes.Unread = append(r.wishes.Unread, fmt.Sprintf("volume usage on %s (too many)", plural(over, "more node")))
 	}
-	found := make([][]Want, len(names))
-	failed := make([]string, len(names))
+	found := make([][]Want, len(nodes))
+	failed := make([]string, len(nodes))
 	slots := make(chan struct{}, 4)
-	var asks []func()
-	for i, node := range names {
-		asks = append(asks, func() {
+	asks := make([]func(), len(nodes))
+	for i, node := range nodes {
+		asks[i] = func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			path := "/api/v1/nodes/" + node + "/proxy/stats/summary"
-			out, errOut, code := g.call("--raw", path)
-			var s statsSummary
-			if code != 0 || json.Unmarshal([]byte(out), &s) != nil {
-				failed[i] = errOut + " "
-				return
-			}
-			for _, p := range s.Pods {
-				for _, v := range p.Volume {
-					if v.PVCRef == nil || v.UsedBytes == nil || v.AvailableBytes == nil || *v.UsedBytes+*v.AvailableBytes == 0 {
-						continue
-					}
-					m, ok := mine[v.PVCRef.Namespace+"/"+v.PVCRef.Name]
-					percent := *v.UsedBytes * 100 / (*v.UsedBytes + *v.AvailableBytes)
-					if ok && percent >= volumeFull {
-						found[i] = append(found[i], g.want("persistentvolumeclaim", m, fmt.Sprintf("%d%% full", percent),
-							g.kubectl("")+" get --raw "+path)...)
-					}
-				}
-			}
-		})
+			found[i], failed[i] = g.fullOnNode(node, mine)
+		}
 	}
 	parallel(asks...)
 	var wants []Want
 	seen := map[string]bool{} // a shared claim is mounted more than once
-	for i := range names {
+	for i, node := range nodes {
 		if failed[i] != "" {
-			r.notRead("volume usage on node "+names[i], failed[i])
+			r.notRead("volume usage on node "+node, failed[i])
 		}
 		for _, w := range found[i] {
 			if !seen[w.Object] {
@@ -656,6 +652,46 @@ func (g GiftList) fullVolumes(r *findings) []Want {
 		}
 	}
 	return wants
+}
+
+// claimNodes are the nodes of the pods that mount a claim.
+func (g GiftList) claimNodes(pods []podLite) []string {
+	nodes := map[string]bool{}
+	for _, p := range pods {
+		if p.Spec.NodeName == "" || g.skip(p.Metadata) {
+			continue
+		}
+		for _, v := range p.Spec.Volumes {
+			if v.PersistentVolumeClaim != nil {
+				nodes[p.Spec.NodeName] = true
+			}
+		}
+	}
+	return sortedKeys(nodes)
+}
+
+// fullOnNode are the claims of mine that are nearly full on one node, or
+// what kubectl said when they could not be read.
+func (g GiftList) fullOnNode(node string, mine map[string]metaLite) (wants []Want, failed string) {
+	path := "/api/v1/nodes/" + node + "/proxy/stats/summary"
+	out, errOut, code := g.call(rawFlag, path)
+	var s statsSummary
+	if code != 0 || json.Unmarshal([]byte(out), &s) != nil {
+		return nil, errOut + " "
+	}
+	look := g.kubectl("") + " " + verbGet + " " + rawFlag + " " + path
+	for _, p := range s.Pods {
+		for _, v := range p.Volume {
+			percent, known := v.full()
+			if !known || percent < volumeFull {
+				continue
+			}
+			if m, ok := mine[v.PVCRef.Namespace+"/"+v.PVCRef.Name]; ok {
+				wants = append(wants, g.want("persistentvolumeclaim", m, fmt.Sprintf("%d%% full", percent), look)...)
+			}
+		}
+	}
+	return wants, ""
 }
 
 // certificates are the cert-manager Certificates that are not all right.
@@ -668,9 +704,9 @@ func (g GiftList) certificates(r *findings) []Want {
 		}
 		ready := false
 		for _, cond := range c.Status.Conditions {
-			ready = ready || (cond.Type == "Ready" && cond.Status == "True")
+			ready = ready || (cond.Type == conditionReady && cond.Status == "True")
 		}
-		why := ""
+		var why string
 		switch s := c.Status; {
 		case s.NotAfter != nil && !g.Now.Before(*s.NotAfter):
 			why = "expired " + day(*s.NotAfter)
@@ -703,7 +739,11 @@ func (g GiftList) servingCertificate(r *findings) []Want {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		// Not the error itself: it has the address in it.
-		r.wishes.Unread = append(r.wishes.Unread, "the API server's certificate (no direct connection)")
+		reason := "no direct connection"
+		if untrusted := new(tls.CertificateVerificationError); errors.As(err, &untrusted) {
+			reason = "not trusted by the kubeconfig"
+		}
+		r.wishes.Unread = append(r.wishes.Unread, "the API server's certificate ("+reason+")")
 		return nil
 	}
 	left := ends.Sub(g.Now)
@@ -717,37 +757,68 @@ func (g GiftList) servingCertificate(r *findings) []Want {
 	return []Want{{Object: apiserver, Why: why, Look: fmt.Sprintf(lookAtServing, g.kubectl(""))}}
 }
 
-// servingCertEnd connects, looks at the certificate and hangs up. It is not
-// verified, because nothing is sent and nothing but its end date is used.
+var (
+	errProxied       = errors.New("behind a proxy")
+	errNoCertificate = errors.New("no certificate")
+)
+
+// servingCertEnd connects, looks at the certificate and hangs up: no request
+// and no credentials are sent. The certificate is verified the way kubectl
+// would, with the CA of the kubeconfig.
 func servingCertEnd(e endpoint) (time.Time, error) {
 	u, err := url.Parse(e.server)
 	if err != nil {
-		return time.Time{}, err
+		return time.Time{}, fmt.Errorf("server address: %w", err)
 	}
 	if p, err := http.ProxyFromEnvironment(&http.Request{URL: u}); e.proxy != "" || p != nil || err != nil {
-		return time.Time{}, fmt.Errorf("behind a proxy")
+		return time.Time{}, errProxied
+	}
+	config := &tls.Config{ServerName: e.serverName, MinVersion: tls.VersionTLS12}
+	if config.ServerName == "" {
+		config.ServerName = u.Hostname()
+	}
+	if len(e.ca) > 0 {
+		config.RootCAs = x509.NewCertPool()
+		config.RootCAs.AppendCertsFromPEM(e.ca)
 	}
 	port := u.Port()
 	if port == "" {
 		port = "443"
 	}
-	name := e.serverName
-	if name == "" {
-		name = u.Hostname()
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
 	defer cancel()
-	d := &tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true, ServerName: name}}
-	conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
+	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(u.Hostname(), port))
+	if err != nil {
+		return time.Time{}, fmt.Errorf("connect: %w", err)
+	}
+	defer func() { _ = raw.Close() }()
+	conn := tls.Client(raw, config)
+	certs, err := e.presented(conn.HandshakeContext(ctx), conn.ConnectionState)
 	if err != nil {
 		return time.Time{}, err
 	}
-	defer conn.Close()
-	certs := conn.(*tls.Conn).ConnectionState().PeerCertificates
 	if len(certs) == 0 {
-		return time.Time{}, fmt.Errorf("no certificate")
+		return time.Time{}, errNoCertificate
 	}
 	return certs[0].NotAfter, nil
+}
+
+// presented are the certificates the server showed. A handshake that failed
+// because the certificate has expired still has them, and that is the case
+// she most wants to tell you about. So does one the kubeconfig itself says
+// not to verify. Any other certificate that does not verify tells nothing.
+func (e endpoint) presented(handshake error, state func() tls.ConnectionState) ([]*x509.Certificate, error) {
+	if handshake == nil {
+		return state().PeerCertificates, nil
+	}
+	untrusted := new(tls.CertificateVerificationError)
+	if errors.As(handshake, &untrusted) {
+		var invalid x509.CertificateInvalidError
+		if e.insecure || (errors.As(handshake, &invalid) && invalid.Reason == x509.Expired) {
+			return untrusted.UnverifiedCertificates, nil
+		}
+	}
+	return nil, fmt.Errorf("handshake: %w", handshake)
 }
 
 var (
@@ -760,7 +831,7 @@ var (
 // versions nobody plans to remove (v1 Endpoints, which the cluster's own
 // controllers still write) are left out.
 func (g GiftList) deprecatedAPIs(r *findings) []Want {
-	out, errOut, code := g.call("--raw", "/metrics")
+	out, errOut, code := g.call(rawFlag, "/metrics")
 	if code != 0 {
 		r.notRead("deprecated API versions", errOut)
 		return nil
@@ -775,9 +846,11 @@ func (g GiftList) deprecatedAPIs(r *findings) []Want {
 			continue
 		}
 		version := strings.TrimPrefix(l["group"]+"/"+l["version"], "/")
-		wants = append(wants, Want{Object: "/" + l["resource"] + "/" + version,
-			Why:  "somebody still asks for it, and Kubernetes " + l["removed_release"] + " removes it",
-			Look: g.kubectl("") + " get --raw /metrics | grep apiserver_requested_deprecated_apis"})
+		wants = append(wants, Want{
+			Object: "/" + l["resource"] + "/" + version,
+			Why:    "somebody still asks for it, and Kubernetes " + l["removed_release"] + " removes it",
+			Look:   g.kubectl("") + " get --raw /metrics | grep apiserver_requested_deprecated_apis",
+		})
 	}
 	return wants
 }
@@ -801,12 +874,12 @@ func (w Wishes) Lines() []string {
 		return []string{fmt.Sprintf(giftUnreadable, w.APIError)}
 	}
 	var lines []string
-	if len(w.Wants) == 0 {
-		if len(w.Unread) == 0 {
-			return []string{giftNothing}
-		}
+	switch {
+	case len(w.Wants) == 0 && len(w.Unread) == 0:
+		return []string{giftNothing}
+	case len(w.Wants) == 0:
 		lines = append(lines, giftNothingSeen)
-	} else {
+	default:
 		lines = append(lines, giftHead)
 		for i, x := range w.Wants {
 			if i == maxGiftRows {
@@ -830,24 +903,25 @@ func (w Wishes) Lines() []string {
 // giftFlags reads what "gift" understands: -n, -A, --context, --kubeconfig.
 // It returns the first word it does not, so a typo is not ignored.
 func giftFlags(args []string) (ns string, all bool, unknown string) {
-	for i := 0; i < len(args); i++ {
-		name, value, hasValue := strings.Cut(args[i], "=")
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
+		name, value, hasValue := strings.Cut(arg, "=")
 		switch name {
 		case "-A", "--all-namespaces":
 			all = !hasValue || value == "true"
-		case "-n", "--namespace", "--context", "--kubeconfig":
+		case "-n", flagNamespace, flagContext, flagKubeconfig:
 			if !hasValue {
-				i++
-				if i >= len(args) {
+				if len(args) == 0 {
 					return "", false, strconv.Quote(name) + " needs a value"
 				}
-				value = args[i]
+				value, args = args[0], args[1:]
 			}
-			if name == "-n" || name == "--namespace" {
+			if name == "-n" || name == flagNamespace {
 				ns = value
 			}
 		default:
-			return "", false, "gift takes -n, -A, --context and --kubeconfig, not " + strconv.Quote(args[i])
+			return "", false, "gift takes -n, -A, --context and --kubeconfig, not " + strconv.Quote(arg)
 		}
 	}
 	if ns != "" && !safeName.MatchString(ns) {

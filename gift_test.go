@@ -17,8 +17,18 @@ limitations under the License.
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
+	"log"
+	"math/big"
+	"net"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -52,13 +62,13 @@ func TestForegroundCall(t *testing.T) {
 
 func TestAskThreeTimes(t *testing.T) {
 	c := cluster(3)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if said, ready := c.AskGift(); ready || said[0] != giftAnswers[i] {
 			t.Fatalf("ask %d: %q %v", i, said, ready)
 		}
 	}
 	// Not told (she could not look): the next ask is still the third.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		if _, ready := c.AskGift(); !ready {
 			t.Fatal("no list on the third ask")
 		}
@@ -135,8 +145,10 @@ apiserver_requested_deprecated_apis{group="flowcontrol.apiserver.k8s.io",removed
 	"/api/v1/nodes/n-1/proxy/stats/summary": `{"pods":[{"volume":[{"name":"tmp","usedBytes":99,"availableBytes":1},{"usedBytes":91,"availableBytes":9,"pvcRef":{"name":"data","namespace":"shop"}}]}]}`,
 }
 
-func giftOf(t *testing.T, answers map[string]string, fail map[string]string) GiftList {
-	return GiftList{Context: "prod", Namespace: "shop", Now: t0, Endpoint: endpoint{server: "https://10.9.8.7:6443"},
+func giftOf(t *testing.T, answers, fail map[string]string) GiftList {
+	t.Helper()
+	return GiftList{
+		Context: "prod", Namespace: "shop", Now: t0, Endpoint: endpoint{server: "https://10.9.8.7:6443"},
 		Dial: func(endpoint) (time.Time, error) { return t0.Add(20*24*time.Hour + time.Hour), nil },
 		Run: func(args []string) (string, string, int) {
 			if !foregroundCall(args) || args[1] != "prod" {
@@ -150,7 +162,8 @@ func giftOf(t *testing.T, answers map[string]string, fail map[string]string) Gif
 				return "", e, 1
 			}
 			return answers[what], "", 0
-		}}
+		},
+	}
 }
 
 func TestTheList(t *testing.T) {
@@ -225,8 +238,10 @@ func TestTheListIsHonestAboutWhatSheCouldNotSee(t *testing.T) {
 }
 
 func TestLoose(t *testing.T) {
-	for image, want := range map[string]bool{"nginx": true, "nginx:latest": true, "nginx:1.27": false,
-		"host:5000/a": true, "host:5000/a:1": false, "a@sha256:x": false, "a:latest@sha256:x": false, "": false} {
+	for image, want := range map[string]bool{
+		"nginx": true, "nginx:latest": true, "nginx:1.27": false,
+		"host:5000/a": true, "host:5000/a:1": false, "a@sha256:x": false, "a:latest@sha256:x": false, "": false,
+	} {
 		if got := loose(image); got != want {
 			t.Errorf("loose(%q) = %v", image, got)
 		}
@@ -236,9 +251,19 @@ func TestLoose(t *testing.T) {
 func TestServingCertEnd(t *testing.T) {
 	s := httptest.NewTLSServer(nil)
 	defer s.Close()
-	end, err := servingCertEnd(endpoint{server: s.URL})
-	if err != nil || !end.Equal(s.Certificate().NotAfter) {
-		t.Errorf("%v %v", end, err)
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: s.Certificate().Raw})
+	for name, e := range map[string]endpoint{
+		"the kubeconfig's CA":      {server: s.URL, ca: ca},
+		"told not to verify":       {server: s.URL, insecure: true},
+		"with another server name": {server: s.URL, ca: ca, serverName: "example.com"},
+	} {
+		if end, err := servingCertEnd(e); err != nil || !end.Equal(s.Certificate().NotAfter) {
+			t.Errorf("%s: %v %v", name, end, err)
+		}
+	}
+	untrusted := new(tls.CertificateVerificationError)
+	if _, err := servingCertEnd(endpoint{server: s.URL}); !errors.As(err, &untrusted) {
+		t.Errorf("trusted a certificate nobody vouches for: %v", err)
 	}
 	if _, err := servingCertEnd(endpoint{server: s.URL, proxy: "http://p:1"}); err == nil {
 		t.Error("went around the proxy")
@@ -262,7 +287,7 @@ func TestGiftFlags(t *testing.T) {
 func TestGiftEndToEnd(t *testing.T) {
 	s := newSandbox(t, "echo \"$*\" >> \"$0.log\"\n[ -z \"$FAIL\" ] || { echo 'Unable to connect to the server: EOF' >&2; exit 1; }\ncase \"$*\" in *raw*) ;; *) echo '{\"items\":[]}' ;; esac\n")
 	env := []string{"MISOGYNETES=always", "KUBECONFIG=" + s.kubeconfig("prod", "prod")}
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		if out, said, code := s.run(env, "gift"); out != "" || code != 0 || !strings.Contains(said, giftAnswers[i]) {
 			t.Fatalf("ask %d: %q %q %d", i, out, said, code)
 		}
@@ -287,5 +312,32 @@ func TestGiftEndToEnd(t *testing.T) {
 	// In a pipe "gift" is kubectl's business.
 	if out, _, _ := s.run(append(env, "MISOGYNETES="), "gift"); !strings.Contains(out, "items") {
 		t.Errorf("pipe: %q", out)
+	}
+}
+
+// An expired certificate fails the handshake, and she still says when it
+// ended.
+func TestExpiredServingCert(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := time.Now().Add(-24 * time.Hour).UTC().Truncate(time.Second)
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1), NotBefore: ended.Add(-time.Hour), NotAfter: ended,
+		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, IsCA: true, BasicConstraintsValid: true,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := httptest.NewUnstartedServer(nil)
+	s.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}, MinVersion: tls.VersionTLS12}
+	s.Config.ErrorLog = log.New(io.Discard, "", 0)
+	s.StartTLS()
+	defer s.Close()
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	if end, err := servingCertEnd(endpoint{server: s.URL, ca: ca}); err != nil || !end.Equal(ended) {
+		t.Errorf("%v %v, want %v", end, err, ended)
 	}
 }

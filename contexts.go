@@ -52,9 +52,9 @@ type Switch struct {
 // clusterVerbs are the kubectl commands that go to a cluster. config,
 // completion and the like do not, and a plugin may do anything.
 var clusterVerbs = map[string]bool{
-	"get": true, "describe": true, "logs": true, "events": true, "top": true, "wait": true,
+	verbGet: true, verbDescribe: true, verbLogs: true, verbEvents: true, "top": true, "wait": true,
 	"diff": true, "auth": true, "api-resources": true, "api-versions": true, "explain": true,
-	"cluster-info": true, "rollout": true, "attach": true, "port-forward": true, "proxy": true,
+	"cluster-info": true, verbRollout: true, "attach": true, "port-forward": true, "proxy": true,
 	"certificate": true,
 }
 
@@ -109,7 +109,7 @@ func (c *Cluster) whoIsShe(args []string) []string {
 // commandOf is the command in a word or two: "delete", "rollout restart".
 func commandOf(args []string) string {
 	w := Words(args)
-	if len(w) > 1 && w[0] == "rollout" {
+	if len(w) > 1 && w[0] == verbRollout {
 		return w[0] + " " + w[1]
 	}
 	return Verb(args)

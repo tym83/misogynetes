@@ -18,6 +18,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -123,8 +124,7 @@ func (c *Cluster) recall(args []string) []string {
 // deletedBefore is the latest time one of these objects was deleted in this
 // context.
 func (c *Cluster) deletedBefore(objects []string) (Deletion, bool) {
-	for i := len(c.State.Deletions) - 1; i >= 0; i-- {
-		d := c.State.Deletions[i]
+	for _, d := range slices.Backward(c.State.Deletions) {
 		if d.Context != c.Context {
 			continue
 		}

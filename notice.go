@@ -270,9 +270,9 @@ type listing struct {
 
 // listed is the complete list a "get" printed, with exit code 0: every
 // object of a kind, not one by name and not a selection.
-func listed(args []string, out string, max int) listing {
+func listed(args []string, out string, limit int) listing {
 	words := Words(args)
-	if len(words) != 2 || words[0] != "get" || strings.ContainsAny(words[1], ",/") || len(out) >= max {
+	if len(words) != 2 || words[0] != verbGet || strings.ContainsAny(words[1], ",/") || len(out) >= limit {
 		return listing{}
 	}
 	l := listing{kind: kindOf(words[1]), ns: namespaceOf(args)}

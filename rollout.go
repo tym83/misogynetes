@@ -102,13 +102,13 @@ func parseProgress(out string) (rolloutProgress, bool) {
 }
 
 // rolloutKinds are the kinds that roll out.
-var rolloutKinds = map[string]string{"deployment": "deployments", "statefulset": "statefulsets", "daemonset": "daemonsets"}
+var rolloutKinds = map[string]string{deployment: deployments, statefulset: statefulsets, daemonset: daemonsets}
 
 // rolloutTarget is the object "rollout status" names, or "" when it is
 // picked by a selector or a file.
 func rolloutTarget(args []string) string {
 	w := Words(args)
-	if len(w) < 3 || w[0] != "rollout" {
+	if len(w) < 3 || w[0] != verbRollout {
 		return ""
 	}
 	o := ""
@@ -128,7 +128,7 @@ var restartedLine = regexp.MustCompile(`^([A-Za-z0-9.-]+/[a-z0-9.-]+) restarted$
 // restartedInOutput are the objects kubectl says it restarted.
 func restartedInOutput(args []string, stdout string) []string {
 	var objs []string
-	for _, line := range strings.Split(stdout, "\n") {
+	for line := range strings.SplitSeq(stdout, "\n") {
 		m := restartedLine.FindStringSubmatch(strings.TrimSpace(line))
 		if m == nil {
 			continue
@@ -142,8 +142,10 @@ func restartedInOutput(args []string, stdout string) []string {
 
 // identityFlags change who asks or which server is asked. She does not
 // repeat them, so with one of them she asks nothing.
-var identityFlags = []string{"--as", "--as-group", "--as-uid", "--cluster", "--user", "--server", "-s", "--token",
-	"--client-certificate", "--client-key", "--certificate-authority", "--username", "--password"}
+var identityFlags = []string{
+	"--as", "--as-group", "--as-uid", "--cluster", "--user", "--server", "-s", "--token",
+	"--client-certificate", "--client-key", "--certificate-authority", "--username", "--password",
+}
 
 // Rollout looks at one rollout, read-only, in one context.
 type Rollout struct {
@@ -152,33 +154,33 @@ type Rollout struct {
 	Run     func(args []string) (stdout, stderr string, code int)
 }
 
-// progress reads how far an object is. It is false when she may not or
-// cannot tell, and then she gives no numbers.
-func (r Rollout) progress(object string) (rolloutProgress, bool) {
+// progress reads how far an object is. It is nil when she may not or cannot
+// tell, and then she gives no numbers.
+func (r Rollout) progress(object string) *rolloutProgress {
 	ns, kind, name := splitObject(object)
 	if r.Context == "" || rolloutKinds[kind] == "" || flagValue(r.Args, identityFlags...) != "" {
-		return rolloutProgress{}, false
+		return nil
 	}
-	args := []string{"--context", r.Context}
-	if k := flagValue(r.Args, "--kubeconfig"); k != "" {
-		args = append(args, "--kubeconfig", k)
+	args := []string{flagContext, r.Context}
+	if k := flagValue(r.Args, flagKubeconfig); k != "" {
+		args = append(args, flagKubeconfig, k)
 	}
-	args = append(args, "--request-timeout", "5s", "get", rolloutKinds[kind], name, "-o", "json")
+	args = append(args, flagTimeout, "5s", verbGet, rolloutKinds[kind], name, "-o", "json")
 	if ns != "" {
 		args = append(args, "-n", ns)
 	}
 	out, _, code := r.Run(args)
-	if code != 0 {
-		return rolloutProgress{}, false
+	if p, ok := parseProgress(out); ok && code == 0 {
+		return &p
 	}
-	return parseProgress(out)
+	return nil
 }
 
 // almostReady is one of her lines with the facts next to it. The numbers
 // are left out when there are none.
-func almostReady(line, object string, p rolloutProgress, known bool, elapsed string) string {
+func almostReady(line, object string, p *rolloutProgress, elapsed string) string {
 	facts := elapsed
-	if known {
+	if p != nil {
 		facts = p.String() + ", " + elapsed
 	}
 	if object != "" {
@@ -227,25 +229,25 @@ func (f *follower) start() {
 // tick is one look: she speaks at first, when something moved, and when she
 // has been quiet for followSay.
 func (f *follower) tick() {
-	p, ok := f.rollout.progress(f.object)
+	p := f.rollout.progress(f.object)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.stopped || (ok && p.done()) || (f.n > 0 && time.Since(f.saidAt) < followSay && (!ok || p == f.last)) {
+	if f.stopped || (p != nil && p.done()) || (f.n > 0 && time.Since(f.saidAt) < followSay && (p == nil || *p == f.last)) {
 		return
 	}
 	line := almostReadyLines[f.n%len(almostReadyLines)]
 	f.n++
 	f.saidAt = time.Now()
-	if ok {
-		f.last = p
+	if p != nil {
+		f.last = *p
 	}
-	f.say(almostReady(line, f.object, p, ok, f.elapsed()))
+	f.say(almostReady(line, f.object, p, f.elapsed()))
 }
 
 // finish is her last word, after kubectl has exited with code. She says she
 // is ready only when the object says so, or, where she could not look, when
 // kubectl waited for it and vouches for it.
-func (f *follower) finish(code int, waited bool) bool {
+func (f *follower) finish(code int) bool {
 	f.mu.Lock()
 	f.stopped = true
 	f.mu.Unlock()
@@ -253,17 +255,17 @@ func (f *follower) finish(code int, waited bool) bool {
 	if code >= 128 {
 		return false // interrupted: nobody wants to hear it
 	}
-	p, ok := f.rollout.progress(f.object)
-	if code == 0 && ((ok && p.done()) || (!ok && waited)) {
+	p := f.rollout.progress(f.object)
+	if code == 0 && ((p != nil && p.done()) || (p == nil && waits(f.rollout.Args))) {
 		line := readyLate
 		if time.Since(f.since) <= fiveMinutes {
 			line = readyInTime
 		}
-		f.say(almostReady(line, f.object, p, ok, f.elapsed()))
+		f.say(almostReady(line, f.object, p, f.elapsed()))
 		return true
 	}
-	if ok {
-		f.say(almostReady(dontRushMe, f.object, p, ok, f.elapsed()))
+	if p != nil {
+		f.say(almostReady(dontRushMe, f.object, p, f.elapsed()))
 	}
 	return false
 }
@@ -297,8 +299,10 @@ func (c *Cluster) restartedAt(object string) (time.Time, bool) {
 
 // follow gets her ready to keep you posted about a "rollout status".
 func (c *Cluster) follow(look Rollout) *follower {
-	f := &follower{rollout: look, object: rolloutTarget(look.Args), since: time.Now(), suffix: " so far",
-		say: func(line string) { say([]string{line}) }}
+	f := &follower{
+		rollout: look, object: rolloutTarget(look.Args), since: time.Now(), suffix: " so far",
+		say: func(line string) { say([]string{line}) },
+	}
 	if at, ok := c.restartedAt(f.object); ok {
 		f.since, f.suffix = at, " since the restart"
 	}
@@ -312,8 +316,8 @@ func almostReadyAll(look Rollout, restarted []string) []string {
 		if i == maxRestarted {
 			break
 		}
-		p, ok := look.progress(o)
-		lines = append(lines, almostReady(almostReadyLines[i%len(almostReadyLines)], o, p, ok, "just restarted"))
+		p := look.progress(o)
+		lines = append(lines, almostReady(almostReadyLines[i%len(almostReadyLines)], o, p, "just restarted"))
 	}
 	return lines
 }
