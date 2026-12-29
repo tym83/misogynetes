@@ -328,7 +328,8 @@ than your last one did, whether you switched with `config use-context`,
 `KUBECONFIG` or `--context`. She says so at the switch (over reads at most
 once in 10 minutes), and always before the first command that changes
 something within an hour of it. Contexts and times are real; a context your
-kubeconfig does not have is left to kubectl. She never shows a server
+kubeconfig does not have, or a command with its own `--server` or
+`--cluster`, she leaves to kubectl. She never shows a server
 address or a user from the kubeconfig, and leaves account numbers, IP
 addresses and ports out of context names that carry them.
 
