@@ -58,6 +58,7 @@ type managedField struct {
 // where.
 type FieldEntry struct {
 	Object    string    `json:"object"`
+	Context   string    `json:"context,omitempty"`
 	Manager   string    `json:"manager"`
 	Operation string    `json:"operation"`
 	At        time.Time `json:"at"`
@@ -179,7 +180,13 @@ func (c *Cluster) isMine(e FieldEntry) bool {
 // not yours, not the family's.
 func (c *Cluster) noteSuitors(entries []FieldEntry) {
 	var kept []FieldEntry
+	for _, e := range c.State.Suitors {
+		if !c.here(e.Context) && c.recent(e.At, suitorWindow) {
+			kept = append(kept, e) // another cluster's: not hers to revise
+		}
+	}
 	for _, e := range entries {
+		e.Context = c.Context
 		if family[e.Manager] || c.isMine(e) || !c.recent(e.At, suitorWindow) {
 			continue
 		}
@@ -201,7 +208,7 @@ func (c *Cluster) suitors(args []string) []FieldEntry {
 	}
 	var out []FieldEntry
 	for _, e := range c.State.Suitors {
-		if e.Manager != current && !c.isMine(e) && c.recent(e.At, suitorWindow) {
+		if c.here(e.Context) && e.Manager != current && !c.isMine(e) && c.recent(e.At, suitorWindow) {
 			out = append(out, e)
 		}
 	}

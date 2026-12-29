@@ -260,6 +260,44 @@ func cells(cols []column, line string) map[string]string {
 	return row
 }
 
+// listing is a complete list of the objects of one kind in one namespace, or
+// in all of them. The zero value lists nothing.
+type listing struct {
+	kind, ns string
+	all      bool
+	objects  []string
+}
+
+// listed is the complete list a "get" printed, with exit code 0: every
+// object of a kind, not one by name and not a selection.
+func listed(args []string, out string, limit int) listing {
+	words := Words(args)
+	if len(words) != 2 || words[0] != verbGet || strings.ContainsAny(words[1], ",/") || len(out) >= limit {
+		return listing{}
+	}
+	l := listing{kind: kindOf(words[1]), ns: namespaceOf(args)}
+	for _, a := range args {
+		name, value, hasValue := strings.Cut(a, "=")
+		switch {
+		case name == "-A" || name == "--all-namespaces":
+			l.all = !hasValue || value == "true"
+		case name == "--field-selector" || name == "--selector" || name == "-f" || name == "--filename" ||
+			name == "-k" || name == "--kustomize" || strings.HasPrefix(a, "-l") ||
+			liveFlags[name] || strings.HasPrefix(name, "--chunk") || name == "--no-headers":
+			return listing{}
+		}
+	}
+	for _, s := range noticeTables(out, l.ns, l.kind, time.Time{}) {
+		if s.Object != "" {
+			l.objects = append(l.objects, s.Object)
+		}
+	}
+	if strings.TrimSpace(out) != "" && len(l.objects) == 0 {
+		return listing{} // not a table she can read
+	}
+	return l
+}
+
 func noticeTables(out, ns, kind string, now time.Time) []Sighting {
 	var cols []column
 	var all []Sighting
@@ -296,6 +334,9 @@ func rowSighting(obj string, row map[string]string, now time.Time) Sighting {
 	s := Sighting{Object: obj}
 	status, hasStatus := row["STATUS"]
 	ready, hasReady := row["READY"]
+	if status == "Terminating" {
+		return s // on its way out: neither news nor recovery
+	}
 	for _, part := range strings.Split(status, ",") {
 		part = strings.TrimPrefix(part, "Init:")
 		if troubleStatuses[part] {

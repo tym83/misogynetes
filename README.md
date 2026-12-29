@@ -135,6 +135,8 @@ You didn't even try to fix it. That's all I ever wanted. 💕
   says it deleted, so a delete by `-l` selector or `-f` file counts too,
   and a deleted Deployment, ReplicaSet, StatefulSet, DaemonSet, Job or
   CronJob takes the pods it created with it (unless `--cascade=orphan`).
+  A pod that a rollout replaced is dropped as soon as a full list of the
+  namespace's pods no longer has it.
 - **It sorts itself out.** When a later read shows the object healthy now
   (for a pod: running and ready, its last restart more than 5 minutes ago;
   a crash-looping pod looks ready for a moment right after each restart,
@@ -174,6 +176,9 @@ notification.
   belongs to you, and after 12 hours. `MISOGYNETES_WATCH=off` keeps it from
   starting at all.
 - Scripts, pipes and CI never start it.
+- Every context is a matter of its own: trouble in `prod` is named with its
+  context while you work in `staging`, and a calm `staging` ends nothing in
+  `prod`.
 
 ## We need to talk
 
@@ -236,6 +241,121 @@ only when there was such a change in the last 24 hours. The second
 `misogynectl who` is the full list, which is also what you want when you are
 looking for drift.
 
+## "I don't need anything"
+
+```text
+$ misogynectl gift
+I don't need anything. 🙂
+$ misogynectl gift
+No, really. Nothing. 🙂
+$ misogynectl gift
+Fine. You asked three times, so maybe you do want to know. What I've been living without:
+  • persistentvolumeclaim/data in shop: 91% full
+      → kubectl --context prod get --raw /api/v1/nodes/node-1/proxy/stats/summary
+  • deployment/web in shop: no memory limit, no readiness probe, image nginx:latest, one replica and no PodDisruptionBudget
+      → kubectl --context prod -n shop describe deployment web
+  • pod/debug in shop: no owner, so nobody brings it back
+      → kubectl --context prod -n shop describe pod debug
+None of it was a secret. You could have looked. 🎁
+```
+
+The third answer is a real review of the namespace, and every line has a
+read-only command to look for yourself. She checks:
+
+- Deployments, StatefulSets and DaemonSets: containers whose template sets no
+  memory limit or no readiness probe, images with the tag `latest` or none at
+  all, a single replica that no PodDisruptionBudget covers;
+- pods without an owner, which nobody brings back;
+- volume claims that are `Pending`, `Lost` or at least 80% full (as the
+  kubelets report it; not every volume type does);
+- API versions that something still asks this API server for and that a coming
+  Kubernetes release removes (from the API server's own metrics);
+- the certificate the API server presents, 30 days before it ends, and
+  cert-manager `Certificate` objects that are not ready, expired or overdue
+  for renewal. The secrets they are stored in are never read.
+
+`-n <namespace>` and `--context` work as in kubectl, and `-A` looks at every
+namespace except `kube-system`, `kube-public` and `kube-node-lease`. What she
+may not read or cannot reach she names at the end ("could not check: ...").
+When nothing could be read there is no list and the exit code is 1. Nothing is
+read before the third ask, and you have an hour between asks. From December 20
+to January 7 she brings it up herself, at most once a day, until you have asked.
+
+## She remembers
+
+```text
+$ misogynectl delete deployment web
+This is just like March 3 at 14:02, when you deleted deployment/api (prod). 😔
+deployment.apps "web" deleted from default namespace
+
+$ misogynectl get pods
+Do you know what day it is? A year ago today you deleted deployment/api (prod). 📅
+
+$ misogynectl remember
+Everything. With dates:
+  • 2026-03-03 14:02:11 CET: deployment/api (prod)
+
+$ misogynectl forgive-me
+Fine. Forgotten, all of it. But I'll remember that you asked me to. 🙂
+(1 deletion erased from her memory; the one thing she keeps is when you asked: today at 14:20)
+```
+
+She writes down what kubectl says it deleted when you delete through her: the
+kind, the name, the context and the time, and nothing else. Dry runs do not
+count. She brings a deletion up when you delete the same thing again, now and
+then before another change (at most once in 10 minutes), and on its
+anniversary: one, three and six months and every year, to the day. The dates
+are always the real ones, so `misogynectl remember` is also the answer to
+"when did we delete that?".
+
+A deletion is kept for 400 days, and at most the last 500 are kept.
+`misogynectl forgive-me` erases all of them from the state file at once,
+whatever she says about it. The only thing she keeps is the time you asked.
+
+## "Who is she?"
+
+```text
+$ misogynectl config use-context prod
+Switched to context "prod".
+$ misogynectl delete deployment web
+Who is staging-eu? You were with her at 14:02. 🤨
+(careful: this `delete` is for prod; your last command went to staging-eu)
+deployment.apps "web" deleted from default namespace
+```
+
+Jealousy with a use: she notices that this command goes to another context
+than your last one did, whether you switched with `config use-context`,
+`KUBECONFIG` or `--context`. She says so at the switch (over reads at most
+once in 10 minutes), and always before the first command that changes
+something within an hour of it. Contexts and times are real; a context your
+kubeconfig does not have, or a command with its own `--server` or
+`--cluster`, she leaves to kubectl. She never shows a server
+address or a user from the kubeconfig, and leaves account numbers, IP
+addresses and ports out of context names that carry them.
+
+## "I'm almost ready, five minutes"
+
+```text
+$ misogynectl rollout restart deployment/web
+deployment.apps/web restarted
+I'm almost ready. Five minutes. 💄 (deployment/web: 3 of 3 replicas ready, 0 of 3 on the new version, just restarted)
+
+$ misogynectl rollout status deployment/web
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+I'm almost ready. Five minutes. 💄 (deployment/web: 3 of 3 replicas ready, 1 of 3 on the new version, 8s since the restart)
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+Ready. And you're still in your slippers. 💃 (deployment/web: 3 of 3 replicas ready, 3 of 3 on the new version, 31s since the restart)
+```
+
+The five minutes are his joke; the numbers next to it are the object's own
+status. kubectl's lines reach the terminal unchanged, on stdout, and hers go
+to stderr. While `rollout status` waits she looks every 3 seconds and speaks
+when something moved, or every 30 seconds. She says she is ready only when
+the rollout is. When you pick another user, token or server on the command
+line (`--as`, `--token`, `--server` and the like), or pick the object by file
+or selector, she gives the time and no numbers.
+
 ## It never breaks anything
 
 It hides errors from you, which is the joke. It does not hide anything else.
@@ -245,7 +365,9 @@ It hides errors from you, which is the joke. It does not hide anything else.
 - On her own, her watcher only reads: `get` of pods, nodes, Warning events,
   claims and deployments, every call pinned to an explicit `--context`. She
   never reads secrets or configmaps and never runs a command that changes
-  anything. What she writes down from it is the same as for the nail: names
+  anything. In answer to `gift`, `rollout status` and `rollout restart` she
+  also reads, in the same way: the workloads, budgets, claims, `Certificate`
+  objects, kubelet volume statistics and API server metrics named above. What she writes down from it is the same as for the nail: names
   and reason words, never messages or field values.
 - Exit codes are honest: kubectl's own code when it ran (128+n if a signal
   killed it), 1 when she refused, 75 when she refused a fix because she only
@@ -256,7 +378,7 @@ It hides errors from you, which is the joke. It does not hide anything else.
   login prompts) get kubectl's stderr as it comes. Anything kubectl says
   after 3 seconds reaches you as it comes, too.
 - Her own commands (`sorry`, `what`, `flowers`, `aga` and its synonyms,
-  `who`, `leave-me-alone`, `come-back`, `about`) count only as the first word. `misogynectl --as what get pods` is kubectl's.
+  `who`, `gift`, `remember`, `forgive-me`, `leave-me-alone`, `come-back`, `about`) count only as the first word. `misogynectl --as what get pods` is kubectl's.
 - It acts up only for a person at a terminal, with both stdout and stderr on
   it. In pipes (`misogynectl get pods | grep web` included), with output
   thrown away (`2>/dev/null` included), in scripts and CI it
@@ -271,7 +393,9 @@ It hides errors from you, which is the joke. It does not hide anything else.
   For the nail, it holds the namespace, kind and name of the objects she
   shared and a reason word, never an event message or a log line. Of other
   admins' changes it keeps the object, the field manager, the operation, the
-  time and field names, never values.
+  time and field names, never values. Of your deletions it keeps the kind,
+  name, context and time, for 400 days or until `misogynectl forgive-me`; and
+  it keeps the names of the last two contexts you used and when.
 - `misogynectl about` says what this is, who it is for, and how to make it
   stop.
 

@@ -75,6 +75,7 @@ type Snapshot struct {
 	Events   []EventRow
 	PVCs     []PVCRow
 	Deploys  []DeployRow
+	Listed   []listing // the complete lists among the above
 }
 
 // EventRow is a Warning event: who, why, and whether it is about
@@ -213,10 +214,55 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// updateTalk takes in what is serious now and returns what she says
-// about it: "We need to talk." for something new, "Forget it." when
-// everything is fine again, and nothing otherwise.
+// updateTalk takes in what is serious now in one context and returns what
+// she says about it: "We need to talk." for something new, "Forget it." when
+// everything is fine again, and nothing otherwise. Every context has its own
+// talk, and one is had at a time: a quiet staging says nothing about prod.
 func (c *Cluster) updateTalk(context string, items []TalkItem) []string {
+	if t := c.State.Talk; t != nil && t.Context != context {
+		others := c.State.OtherTalks
+		c.State.Talk, c.State.OtherTalks = nil, nil
+		for i := range others {
+			if others[i].Context == context {
+				c.State.Talk = &others[i]
+			} else {
+				c.State.OtherTalks = append(c.State.OtherTalks, others[i])
+			}
+		}
+		lines := c.updateTalkHere(context, items)
+		if c.State.Talk != nil {
+			c.State.OtherTalks = append(c.State.OtherTalks, *c.State.Talk)
+		}
+		c.State.Talk = t
+		c.nextTalk()
+		return lines
+	}
+	lines := c.updateTalkHere(context, items)
+	c.nextTalk()
+	return lines
+}
+
+// nextTalk brings up a talk about another context once this one is over or
+// has been had.
+func (c *Cluster) nextTalk() {
+	t := c.State.Talk
+	if t != nil && !t.Done {
+		return
+	}
+	for i, o := range c.State.OtherTalks {
+		if o.Done && t != nil {
+			continue
+		}
+		rest := append(append([]Talk(nil), c.State.OtherTalks[:i]...), c.State.OtherTalks[i+1:]...)
+		if t != nil {
+			rest = append(rest, *t)
+		}
+		c.State.Talk, c.State.OtherTalks = &o, rest
+		return
+	}
+}
+
+func (c *Cluster) updateTalkHere(context string, items []TalkItem) []string {
 	t := c.State.Talk
 	if len(items) == 0 {
 		if t == nil || t.Fine {
@@ -290,6 +336,7 @@ func (c *Cluster) talkWhat() []string {
 	} else {
 		t.Done = true
 	}
+	c.nextTalk()
 	return lines
 }
 

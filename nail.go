@@ -43,11 +43,12 @@ const (
 
 // Share is a problem she told you about.
 type Share struct {
-	Object string    `json:"object"` // namespace/kind/name
-	Why    string    `json:"why"`
-	At     time.Time `json:"at"`
-	Heard  bool      `json:"heard,omitempty"`
-	Healed bool      `json:"healed,omitempty"` // sorted itself out, still unheard
+	Object  string    `json:"object"` // namespace/kind/name
+	Context string    `json:"context,omitempty"`
+	Why     string    `json:"why"`
+	At      time.Time `json:"at"`
+	Heard   bool      `json:"heard,omitempty"`
+	Healed  bool      `json:"healed,omitempty"` // sorted itself out, still unheard
 }
 
 // Hurt is the fix she refused, waiting to see if you insist.
@@ -162,7 +163,11 @@ func (c *Cluster) waiting() []string {
 	var objs []string
 	for _, s := range c.State.Shared {
 		if !s.Heard {
-			objs = append(objs, display(s.Object))
+			obj := display(s.Object)
+			if !c.here(s.Context) {
+				obj += " (context " + nick(s.Context) + ")"
+			}
+			objs = append(objs, obj)
 		}
 	}
 	return objs
@@ -187,6 +192,9 @@ func (c *Cluster) Aga() []string {
 		if t.Fine {
 			c.State.Talk = nil
 		}
+	}
+	for i := range c.State.OtherTalks {
+		c.State.OtherTalks[i].Done = true
 	}
 	var healed []string
 	kept := c.State.Shared[:0]
@@ -245,7 +253,7 @@ func (c *Cluster) observe(sightings []Sighting) []string {
 			// is one grievance, however long it lasts. It is news again
 			// only after it was seen healthy (streak.Window up).
 		case s.Trouble:
-			sh := Share{Object: s.Object, Why: s.Why, At: c.Now}
+			sh := Share{Object: s.Object, Context: c.Context, Why: s.Why, At: c.Now}
 			if known != nil {
 				*known = sh
 			} else {
@@ -277,13 +285,18 @@ func (c *Cluster) observe(sightings []Sighting) []string {
 	return append(lines, line, fmt.Sprintf(shareHint, nailExit))
 }
 
-// find is the remembered problem for an object. A namespace left out on
-// either side matches any: "get pods" means the current namespace.
+// here reports a context that is this one, or may be.
+func (c *Cluster) here(context string) bool {
+	return context == "" || c.Context == "" || context == c.Context
+}
+
+// find is the remembered problem for an object in this context. A namespace
+// left out on either side matches any: "get pods" means the current one.
 func (c *Cluster) find(object string) int {
 	ns, rest, _ := strings.Cut(object, "/")
 	for i, s := range c.State.Shared {
 		sns, srest, _ := strings.Cut(s.Object, "/")
-		if srest == rest && (sns == ns || sns == "" || ns == "") {
+		if c.here(s.Context) && srest == rest && (sns == ns || sns == "" || ns == "") {
 			return i
 		}
 	}
@@ -323,7 +336,69 @@ func (c *Cluster) Gone(objects []string) {
 	if len(c.State.Shared) == 0 {
 		c.State.Shared = nil
 	}
+	c.goneFromTalk(objects)
 	c.forget()
+}
+
+// goneFromTalk takes objects that no longer exist out of the talk she is
+// waiting to have here; with nothing left to talk about there is no talk.
+func (c *Cluster) goneFromTalk(objects []string) {
+	t := c.State.Talk
+	if t == nil || !c.here(t.Context) {
+		return
+	}
+	var left []TalkItem
+	for _, it := range t.Items {
+		gone := false
+		for _, o := range objects {
+			gone = gone || sameObject(it.Object, o)
+		}
+		if !gone {
+			left = append(left, it)
+		}
+	}
+	if len(left) < len(t.Items) {
+		if t.Items = left; len(left) == 0 {
+			c.State.Talk = nil
+			c.nextTalk()
+		}
+	}
+}
+
+// sameObject compares two objects; a namespace left out matches any.
+func sameObject(a, b string) bool {
+	ans, arest, _ := strings.Cut(a, "/")
+	bns, brest, _ := strings.Cut(b, "/")
+	return arest == brest && (ans == bns || ans == "" || bns == "")
+}
+
+// Listed takes in a complete list of the objects of one kind: what she was
+// waiting to be heard about in the listed namespace and is not on the list
+// no longer exists. A restarted Deployment replaces its pods without
+// anybody deleting them.
+func (c *Cluster) Listed(l listing) {
+	if l.kind == "" {
+		return
+	}
+	at := map[string]bool{}
+	for _, o := range l.objects {
+		_, rest, _ := strings.Cut(o, "/")
+		at[o], at["*/"+rest] = true, true
+	}
+	var gone []string
+	for _, s := range c.State.Shared {
+		ns, kind, name := splitObject(s.Object)
+		key := s.Object
+		if l.all && ns == "" {
+			key = "*/" + kind + "/" + name
+		}
+		if kind == l.kind && c.here(s.Context) && (l.all || ns == l.ns) && !at[key] {
+			gone = append(gone, s.Object)
+		}
+	}
+	if len(gone) > 0 {
+		c.Gone(gone)
+	}
 }
 
 // deletedObjects are the objects a delete command names: "delete pod a b",
@@ -360,8 +435,9 @@ func deletedObjects(args []string) []string {
 
 // deletedLine is how kubectl reports an object it deleted: `pod "web-1"
 // deleted`, newer versions add `from shop namespace`. Dry runs end in
-// "(dry run)" and do not match.
-var deletedLine = regexp.MustCompile(`^([A-Za-z0-9.-]+) "([^"]+)" deleted(?: from ([a-z0-9-]+) namespace)?$`)
+// "(dry run)" and do not match. With "--grace-period=0 --force" it says
+// "force deleted".
+var deletedLine = regexp.MustCompile(`^([A-Za-z0-9.-]+) "([^"]+)" (?:force )?deleted(?: from ([a-z0-9-]+) namespace)?$`)
 
 // deletedNameLine is the same with "-o name": `pod/web-1`.
 var deletedNameLine = regexp.MustCompile(`^([A-Za-z0-9.-]+)/([a-z0-9.-]+)$`)
@@ -370,7 +446,7 @@ var deletedNameLine = regexp.MustCompile(`^([A-Za-z0-9.-]+)/([a-z0-9.-]+)$`)
 // them: names, "-l" selectors, "-f" files, "--all". She takes kubectl's
 // word for it rather than guessing from the command line.
 func deletedInOutput(args []string, stdout string) []string {
-	if Verb(args) != "delete" {
+	if Verb(args) != "delete" || dryRun(args) {
 		return nil
 	}
 	ns := namespaceOf(args)

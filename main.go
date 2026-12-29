@@ -23,12 +23,14 @@ limitations under the License.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,8 +63,21 @@ func run(args []string) int {
 	}
 	r := rand.New(rand.NewSource(seed))
 	statePath := statePathFor()
-	now := time.Now()
-	c := &Cluster{Rand: r, Now: now, Day: -1}
+	now := clock()
+	own, rest := ownCommand(args)
+	line := args // the words that say which context this is about
+	if own != "" {
+		line = rest
+	}
+	config := loadKubeconfig(line)
+	c := &Cluster{Rand: r, Now: now, Day: -1, Context: config.CurrentContext}
+	if typed := flagValue(line, flagContext); typed != "" {
+		c.Context = typed
+	}
+	if flagValue(line, "--server", "-s", "--cluster") != "" {
+		c.Context = "" // another server than the context's: she cannot name it
+	}
+	c.Known = config.has(c.Context)
 	if d, err := strconv.Atoi(os.Getenv("MISOGYNETES_DAY")); err == nil {
 		c.Day = d
 	}
@@ -75,10 +90,14 @@ func run(args []string) int {
 		})
 	}
 
-	if own, rest := ownCommand(args); own == "about" {
+	switch own {
+	case "":
+	case "about":
 		fmt.Println(asInvoked(about, invokedAs))
 		return 0
-	} else if own != "" {
+	case "gift":
+		return gift(c, rest, config, update)
+	default:
 		var lines []string
 		update(func() {
 			switch own {
@@ -99,6 +118,10 @@ func run(args []string) int {
 				lines = c.ComeBack()
 			case "who":
 				lines = c.Who()
+			case "remember":
+				lines = c.Remember()
+			case "forgive-me":
+				lines = c.ForgiveMe()
 			}
 			if own == "sorry" || own == "flowers" {
 				lines = append(lines, c.Remind()...)
@@ -121,6 +144,7 @@ func run(args []string) int {
 		plan, leftAlone = c.Before(args), c.State.LeftAlone
 		if plan.Run {
 			c.noteMine(args)
+			c.visit(args)
 		}
 	})
 	say(plan.Say)
@@ -136,12 +160,18 @@ func run(args []string) int {
 
 	cmd := kubectlCommand(kubectl, args)
 	var output *seen
-	deleting := Verb(args) == "delete"
-	if listens(args) || deleting {
+	deleting, restarting := Verb(args) == verbDelete, commandOf(args) == "rollout restart"
+	if listens(args) || deleting || restarting {
 		// She reads along: every byte still goes to the terminal as it
 		// comes, and she only reads the output of the command you typed.
 		output = &seen{}
 		cmd.Stdout = io.MultiWriter(os.Stdout, output)
+	}
+	var waiting *follower
+	look := Rollout{Context: c.Context, Args: args, Run: kubectlRunner(kubectl, foregroundCall, maxCallOutput)}
+	if commandOf(args) == "rollout status" && !wantsHelp(args) {
+		waiting = c.follow(look)
+		waiting.start()
 	}
 	code, err := runKubectl(cmd, args, func(stderr string) {
 		var lines []string
@@ -151,18 +181,23 @@ func run(args []string) int {
 		})
 		say(lines)
 	})
+	if waiting != nil && waiting.finish(code) {
+		update(func() { c.State.Restart = nil })
+	}
 	if err != nil {
 		return wrapperError(err)
 	}
 	if deleting {
 		// What kubectl says it deleted, even when it failed half-way;
 		// the names typed count once it succeeded.
-		gone := deletedInOutput(args, output.String())
-		if code == 0 {
-			gone = append(gone, deletedObjects(args)...)
+		deleted := deletedInOutput(args, output.String())
+		gone := deleted
+		if code == 0 && !dryRun(args) {
+			gone = append(slices.Clip(gone), deletedObjects(args)...)
 		}
 		if len(gone) > 0 {
 			update(func() {
+				c.noteDeleted(deleted) // only what kubectl says it deleted
 				if orphans(args) {
 					c.Gone(gone)
 				} else {
@@ -171,12 +206,80 @@ func run(args []string) int {
 			})
 		}
 	}
-	if output != nil && code == 0 && !deleting {
+	if restarting {
+		restarted := restartedInOutput(args, output.String())
+		update(func() { c.noteRestart(restarted) })
+		say(almostReadyAll(look, restarted))
+	}
+	if output != nil && code == 0 && !deleting && !restarting {
 		var lines []string
-		update(func() { lines = c.Observe(args, output.String()) })
+		update(func() {
+			c.Listed(listed(args, output.String(), maxSeen))
+			lines = c.Observe(args, output.String())
+		})
 		say(lines)
 	}
 	return code
+}
+
+// gift answers "misogynectl gift". She reads the cluster only when she has
+// been asked often enough, and says so with exit code 1 when she could not.
+func gift(c *Cluster, args []string, config kubeconfig, update func(func())) int {
+	ns, all, unknown := giftFlags(args)
+	if unknown != "" {
+		return wrapperError(errors.New(unknown))
+	}
+	var lines []string
+	ready := false
+	update(func() { lines, ready = c.AskGift() })
+	if !ready {
+		say(lines)
+		return 0
+	}
+	if c.Context == "" {
+		return wrapperError(errors.New("no context to look at: the kubeconfig has no current context"))
+	}
+	if !c.Known {
+		return wrapperError(fmt.Errorf("the kubeconfig has no context %q", c.Context))
+	}
+	kubectl, err := resolveKubectl()
+	if err != nil {
+		return wrapperError(err)
+	}
+	g := GiftList{
+		Context: c.Context, Kubeconfig: flagValue(args, flagKubeconfig), Namespace: ns, All: all,
+		Now: time.Now(), Run: kubectlRunner(kubectl, foregroundCall, maxGiftOutput), Dial: servingCertEnd,
+	}
+	g.Endpoint, _ = config.endpoint(c.Context)
+	wishes := g.Collect()
+	say(wishes.Lines())
+	if wishes.APIError != "" {
+		return 1
+	}
+	update(c.giftTold)
+	return 0
+}
+
+// clock is the time she goes by. MISOGYNETES_NOW moves it, for tests: a
+// year is a long time to wait for an anniversary.
+func clock() time.Time {
+	if t, err := time.Parse(time.RFC3339, os.Getenv("MISOGYNETES_NOW")); err == nil {
+		return t
+	}
+	return time.Now()
+}
+
+// wantsHelp reports a command that only prints kubectl's help.
+func wantsHelp(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "-h" || a == "--help" {
+			return true
+		}
+	}
+	return false
 }
 
 // runKubectl runs kubectl and returns its exit code. For a quick command it
@@ -212,7 +315,8 @@ func ownCommand(args []string) (string, []string) {
 		return "", nil
 	}
 	switch args[0] {
-	case "sorry", "what", "whats-wrong", "what's", "flowers", "about", "leave-me-alone", "come-back", "who":
+	case "sorry", "what", "whats-wrong", "what's", "flowers", "about", "leave-me-alone", "come-back", "who",
+		"gift", "remember", "forgive-me":
 		return args[0], args[1:]
 	case "aga", "ага", "угу", "uh-huh", "mhm", "aha", "yeah":
 		return "aga", args[1:]
