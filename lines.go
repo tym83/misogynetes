@@ -30,10 +30,11 @@ To apologize: ` + "`misogynectl sorry for <what you did>`" + `. To make it stop:
 const about = banner + `
 
 It runs exactly the kubectl command you typed, or nothing. Never anything else.
-On her own she only reads: get pods, nodes, Warning events, PVCs and deployments, pinned to one --context.
+On her own she only reads, pinned to one --context: pods, nodes, Warning events, PVCs and workloads; for "misogynectl gift"
+also PDBs, cert-manager Certificates, volume usage and API server metrics. Never secrets or configmaps.
 Exit codes are kubectl's own when it ran, 1 when she refused, 75 when she only wanted to share.
 In pipes, scripts and CI it is plain kubectl. ` + "`--help`" + ` is kubectl's own help.
-Her own commands, as the first word: sorry, what, flowers, aga (uh-huh), who, leave-me-alone, come-back, about.
+Her own commands, as the first word: sorry, what, flowers, aga (uh-huh), who, gift, remember, forgive-me, leave-me-alone, come-back, about.
 Source: https://github.com/tym83/misogynetes`
 
 // quotes are the quotes he imagines she keeps reposting.
@@ -258,4 +259,87 @@ const (
 	nobody      = "Nobody. 🙂"
 	justAFriend = "Nobody. Just a friend. 🙂"
 	whoTruth    = "Fine. Since you're SO interested. In the last 24 hours:"
+)
+
+// "I don't need anything." The first answers; the third is the list.
+var giftAnswers = []string{
+	"I don't need anything. 🙂",
+	"No, really. Nothing. 🙂",
+}
+
+const (
+	giftHead        = "Fine. You asked three times, so maybe you do want to know. What I've been living without:"
+	giftTail        = "None of it was a secret. You could have looked. 🎁"
+	giftNothing     = "I really don't need anything. You took care of it. 🥰"
+	giftNothingSeen = "Nothing that I can see from here. 🙂"
+	giftNarrow      = " (`misogynectl gift -n <namespace>` for one at a time)"
+	// giftUnreadable is plain: there is no list. %s is why.
+	giftUnreadable = "(no list: %s)"
+)
+
+// Her own hints around New Year. %d is the number of days.
+const (
+	giftInDays   = "New Year is in %d days. I don't need anything, by the way. 🙂 (`misogynectl gift`)"
+	giftTomorrow = "New Year is tomorrow. I don't need anything. Really. 🙂 (`misogynectl gift`)"
+	giftAfter    = "Happy New Year. No, it's fine, I said I didn't need anything. 🙂 (`misogynectl gift`)"
+)
+
+// What she remembers. {obj} is what you deleted, {when} the exact date,
+// {span} how long ago to the day.
+var (
+	againLines = []string{
+		"You deleted {obj} before. {when}. And here we are again. 🙂",
+		"{obj}. Again. Like {when} never happened. 🙃",
+	}
+	recallLines = []string{
+		"This is just like {when}, when you deleted {obj}. 😔",
+		"I'm not bringing up {when}, when you deleted {obj}. I'm just saying I remember. 🙂",
+		"You said you'd changed after {when}. You know, {obj}. 🙃",
+	}
+	anniversaryLines = []string{
+		"Do you know what day it is? {span} ago today you deleted {obj}. 📅",
+		"{span} ago today you deleted {obj}. You forgot, didn't you. 📅",
+	}
+)
+
+const (
+	rememberHead      = "Everything. With dates:"
+	nothingToRemember = "There's nothing to remember. Yet. 🙂"
+	rememberAsked     = "And that you asked me to forget: %s. 🙂"
+
+	forgiven       = "Fine. Forgotten, all of it. But I'll remember that you asked me to. 🙂"
+	forgiveAgain   = "You asked me to forget before: %s. Fine. Forgotten. I'll remember this one too. 🙂"
+	forgiveNothing = "Forgive you for what? 🤨 I'll remember that you asked."
+	// forgivenHint is plain. %s is how many deletions, then when.
+	forgivenHint = "(%s erased from her memory; the one thing she keeps is when you asked: %s)"
+)
+
+// "Who is she?" {other} is the context you were in, {here} this one, {when}
+// the time of your last command there, {verb} the command.
+var whoIsSheLines = []string{
+	"Who is {other}? You were with her at {when}. 🤨",
+	"So. {other}. At {when}. Were you going to tell me? 🙂",
+	"You smell like {other}. {when}, wasn't it? 😒",
+}
+
+// The facts, plainly.
+const (
+	switchHint    = "(you are in {here} now; your last command went to {other})"
+	switchFixHint = "(careful: this `{verb}` is for {here}; your last command went to {other})"
+	// switchLaterHint is for the first change here, some reads later.
+	switchLaterHint = "(careful: this `{verb}` is for {here}, not for {other})"
+)
+
+// "I'm almost ready." The real numbers follow each of them.
+var almostReadyLines = []string{
+	"I'm almost ready. Five minutes. 💄",
+	"Five more minutes. 💅",
+	"Almost. Don't stand over me. 👠",
+	"I said five minutes. 🙄",
+}
+
+const (
+	readyInTime = "Ready. And you're still in your slippers. 💃"
+	readyLate   = "Ready. I never said which five minutes. 💃"
+	dontRushMe  = "Don't rush me. 😤"
 )

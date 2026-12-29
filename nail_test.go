@@ -741,3 +741,66 @@ func TestDeleteBySelectorOrFileEndsTheNail(t *testing.T) {
 		})
 	}
 }
+
+// A restarted Deployment replaces its pods without anybody deleting them:
+// once a full list no longer has the pod, she stops naming it.
+func TestReplacedPodIsNoLongerBroughtUp(t *testing.T) {
+	const without = "NAME   READY   STATUS    RESTARTS   AGE\ndb-0   1/1     Running   0          3d\n"
+	for _, tc := range []struct {
+		args string
+		out  string
+		gone bool
+	}{
+		{"get pods -n shop", without, true},
+		{"get pods -n shop", "", true}, // "No resources found" goes to stderr
+		{"get po -A", "NAMESPACE   NAME   READY\nshop        db-0   1/1\n", true},
+		{"get pods -n shop", crashTable, false},
+		{"get pods -n shop -l app=db", without, false},
+		{"get pods -n shop --field-selector=status.phase=Running", without, false},
+		{"get pod db-0 -n shop", without, false},
+		{"get pods", without, false}, // maybe another namespace
+		{"get nodes", "NAME   STATUS\nn-1    Ready\n", false},
+		{"get pods -n shop", "something else\n", false},
+	} {
+		c := cluster(3)
+		c.Observe(getPods, crashTable)
+		c.Listed(listed(strings.Fields(tc.args), tc.out, maxSeen))
+		if gone := !c.unheard(); gone != tc.gone {
+			t.Errorf("%s: gone %v, want %v", tc.args, gone, tc.gone)
+		}
+	}
+}
+
+// A pod on its way out is not news again, whatever its restarts say.
+func TestTerminatingIsNotNews(t *testing.T) {
+	c := cluster(3)
+	c.Observe(getPods, crashTable)
+	c.Gone([]string{"shop/pod/web-1"})
+	if said := c.Observe(getPods, "NAME    READY   STATUS        RESTARTS      AGE\nweb-1   0/1     Terminating   6 (40s ago)   9m\n"); len(said) != 0 {
+		t.Errorf("%q", said)
+	}
+}
+
+func TestDryRunDeletesNothing(t *testing.T) {
+	s := newSandbox(t, nailKubectl)
+	crash := s.table("crash", crashTable)
+	s.acting([]string{crash}, getPods...)
+	s.run([]string{"MISOGYNETES=always"}, "aga")
+	s.acting([]string{crash}, append(append([]string{}, delWeb...), "--dry-run=client")...)
+	if st := read(s.statePath()); !strings.Contains(st, "shop/pod/web-1") {
+		t.Errorf("a dry run made her forget: %s", st)
+	}
+}
+
+func TestDeletedObjectLeavesTheTalk(t *testing.T) {
+	c := cluster(3)
+	c.updateTalk("prod", []TalkItem{{Object: "/deployment/web", Why: "0/1 replicas available"}, {Object: "/deployment/api", Why: "0/1 replicas available"}})
+	c.Gone([]string{"shop/deployment/web"})
+	if tk := c.State.Talk; tk == nil || len(tk.Items) != 1 || tk.Items[0].Object != "/deployment/api" {
+		t.Fatalf("talk: %+v", tk)
+	}
+	c.Gone([]string{"shop/deployment/api"})
+	if c.State.Talk != nil || c.unheard() {
+		t.Errorf("a talk about nothing: %+v", c.State.Talk)
+	}
+}

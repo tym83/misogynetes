@@ -60,6 +60,22 @@ type State struct {
 	Mine      []Mine       `json:"mine,omitempty"`      // your own changes
 	JealousAt *time.Time   `json:"jealousAt,omitempty"` // her last jealous remark
 	WhoAsked  int          `json:"whoAsked,omitempty"`
+
+	OtherTalks []Talk `json:"otherTalks,omitempty"` // about other contexts, waiting their turn
+
+	// She remembers.
+	Deletions     []Deletion `json:"deletions,omitempty"`
+	RecalledAt    *time.Time `json:"recalledAt,omitempty"`    // last unprompted recollection
+	AnniversaryAt *time.Time `json:"anniversaryAt,omitempty"` // last anniversary brought up
+	AskedToForget *time.Time `json:"askedToForget,omitempty"` // "forgive me"
+
+	// Other clusters.
+	With       *Visit     `json:"with,omitempty"`   // where your last command went
+	Switch     *Switch    `json:"switch,omitempty"` // your last change of context
+	WhoIsSheAt *time.Time `json:"whoIsSheAt,omitempty"`
+
+	Restart *Restart `json:"restart,omitempty"` // "five minutes"
+	Gift    Gift     `json:"gift,omitzero"`     // "I don't need anything"
 }
 
 // Cluster decides how she reacts.
@@ -68,6 +84,9 @@ type Cluster struct {
 	Now   time.Time
 	Day   int // -1: derive from the cycle
 	State *State
+
+	Context string // the context this is about, "" when unknown
+	Known   bool   // the kubeconfig really has that context
 }
 
 // CycleDay is today's day in the cycle, 0-based.
@@ -155,8 +174,14 @@ func (c *Cluster) Before(args []string) Plan {
 		say = append(say, banner, "")
 		c.State.BannerShown = true
 	}
+	// Which cluster this goes to matters more than her mood.
+	say = append(say, c.whoIsShe(args)...)
 	if plan, ok := c.beforeNail(args, say); ok {
 		return plan
+	}
+	say = append(say, c.recall(args)...)
+	if line := c.giftHint(); line != "" {
+		say = append(say, line)
 	}
 	if line := c.jealous(args); line != "" {
 		say = append(say, line)
@@ -301,11 +326,9 @@ func (c *Cluster) Sorry(reason string) []string {
 	if !apologyMatches(reason, c.State.Grudge) {
 		return []string{notWhatItsAbout, at}
 	}
-	*c.State = State{Installed: c.State.Installed, Offset: c.State.Offset, BannerShown: true,
-		Shared: c.State.Shared, Hurt: c.State.Hurt,
-		Sulking: c.State.Sulking, Ignored: c.State.Ignored,
-		NaggedAt: c.State.NaggedAt, Talk: c.State.Talk, LeftAlone: c.State.LeftAlone,
-		Suitors: c.State.Suitors, Mine: c.State.Mine, JealousAt: c.State.JealousAt, WhoAsked: c.State.WhoAsked}
+	// Only the grudge is over; everything else she remembers stays.
+	c.State.Mood, c.State.Grudge, c.State.GrudgeAt = 0, "", nil
+	c.State.LastError, c.State.Asked = "", 0
 	return []string{apologyAccepted}
 }
 

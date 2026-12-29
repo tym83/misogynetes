@@ -210,7 +210,7 @@ func watchMain(args []string) int {
 		Poll:     envDuration("MISOGYNETES_POLL", defaultPoll, minPoll),
 		Nag:      envDuration("MISOGYNETES_NAG", defaultNag, minNag),
 		Lifetime: lifetime(), Started: time.Now(), Now: time.Now,
-		Run:   kubectlRunner(kubectl),
+		Run:   kubectlRunner(kubectl, readOnlyCall, maxCallOutput),
 		Alive: func() bool { return ttyAlive(tty, anyFile) },
 		Write: func(lines []string) error { return writeTTY(tty, anyFile, lines) },
 	}

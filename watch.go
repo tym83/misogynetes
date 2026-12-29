@@ -17,7 +17,6 @@ limitations under the License.
 package main
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"hash/fnv"
@@ -119,8 +118,11 @@ func (w *Watcher) Tick() bool {
 			stop = true
 			return
 		}
-		c := &Cluster{Rand: w.Rand, Now: now, Day: w.Day, State: st}
+		c := &Cluster{Rand: w.Rand, Now: now, Day: w.Day, State: st, Context: w.Context, Known: true}
 		if snap != nil {
+			for _, l := range snap.Listed {
+				c.Listed(l)
+			}
 			lines = append(lines, c.observe(snap.sightings())...)
 			lines = append(lines, c.updateTalk(w.Context, Classify(*snap))...)
 			if snap.APIError == "" {
@@ -208,12 +210,14 @@ func (w *Watcher) look() Snapshot {
 	}
 	if out, ok := get("pods"); ok {
 		snap.Pods = Notice(ls, out, w.Now())
+		snap.Listed = append(snap.Listed, listed(ls, out, maxCallOutput))
 	}
 	if snap.APIError != "" {
 		return snap
 	}
 	if out, ok := get("nodes"); ok {
 		snap.Nodes = Notice([]string{"get", "nodes"}, out, w.Now())
+		snap.Listed = append(snap.Listed, listed([]string{"get", "nodes"}, out, maxCallOutput))
 	}
 	if out, ok := get("events", "--field-selector", "type=Warning"); ok {
 		snap.Events = parseEvents(out, "")
@@ -228,9 +232,10 @@ func (w *Watcher) look() Snapshot {
 }
 
 // kubectlRunner runs one read-only call with a timeout and bounded output.
-func kubectlRunner(kubectl string) func(args []string) (string, string, int) {
+// allowed is the guard: a call it does not pass is never run.
+func kubectlRunner(kubectl string, allowed func(args []string) bool, maxOutput int) func(args []string) (string, string, int) {
 	return func(args []string) (string, string, int) {
-		if !readOnlyCall(args) {
+		if !allowed(args) {
 			return "", "misogynectl: refused a call that is not read-only", 1
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
@@ -238,7 +243,7 @@ func kubectlRunner(kubectl string) func(args []string) (string, string, int) {
 		cmd := exec.CommandContext(ctx, kubectl, args...)
 		d, _ := strconv.Atoi(os.Getenv(depthVar))
 		cmd.Env = append(os.Environ(), depthVar+"="+strconv.Itoa(d+1))
-		out, errOut := &capped{max: maxCallOutput}, &capped{max: 8 << 10}
+		out, errOut := &capped{max: maxOutput}, &capped{max: 8 << 10}
 		cmd.Stdout, cmd.Stderr = out, errOut
 		cmd.WaitDelay = waitDelay
 		err := cmd.Run()
@@ -307,40 +312,6 @@ func flagValue(args []string, names ...string) string {
 			case strings.HasPrefix(a, n+"="):
 				return strings.TrimPrefix(a, n+"=")
 			}
-		}
-	}
-	return ""
-}
-
-// kubeconfigPath is the kubeconfig kubectl would read first.
-func kubeconfigPath(args []string) string {
-	if p := flagValue(args, "--kubeconfig"); p != "" {
-		return p
-	}
-	if list := filepath.SplitList(os.Getenv("KUBECONFIG")); len(list) > 0 && list[0] != "" {
-		return list[0]
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		return filepath.Join(home, ".kube", "config")
-	}
-	return ""
-}
-
-// currentContext is the context a command is for: the one typed, or the
-// kubeconfig's current one. It is read from the file; kubectl is not asked.
-func currentContext(args []string) string {
-	if c := flagValue(args, "--context"); c != "" {
-		return c
-	}
-	f, err := os.Open(kubeconfigPath(args))
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		if v, ok := strings.CutPrefix(sc.Text(), "current-context:"); ok {
-			return strings.Trim(strings.TrimSpace(v), `"'`)
 		}
 	}
 	return ""
