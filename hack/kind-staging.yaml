@@ -1,0 +1,17 @@
+# The second cluster of hack/e2e-cli.sh: it serves an API version on its way
+# out (flowcontrol v1beta3, removed in 1.32). For CERTS=1 the API server's
+# certificate also has to end soon:
+#
+#   docker exec -i <name>-control-plane sh -c 'cat > /tmp/short.yaml &&
+#     kubeadm certs renew apiserver --config /tmp/short.yaml' <<Y
+#   apiVersion: kubeadm.k8s.io/v1beta4
+#   kind: ClusterConfiguration
+#   certificateValidityPeriod: 480h0m0s
+#   Y
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+runtimeConfig:
+  flowcontrol.apiserver.k8s.io/v1beta3: "true"
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.31.9
