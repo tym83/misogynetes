@@ -15,6 +15,9 @@ in [Kyvernetria](https://github.com/tym83/kyvernetria). Its companion,
 [Mansplainetes](https://github.com/tym83/mansplainetes), is the colleague who
 explains your own commands back to you.
 
+To install it on your computer, in a cluster or in Cozystack, see
+[INSTALL.md](INSTALL.md).
+
 ```text
 $ misogynectl delete pod nope -n shop
 Everything's fine. 🙂
@@ -441,8 +444,10 @@ exercises. An administrator connects the catalog once, starting with v0.4.0:
 
 ```bash
 cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
-cozypkg add misogynetes.apps
 ```
+
+and creates a `Package`, as [INSTALL.md](INSTALL.md#connect-the-catalog-administrator)
+shows.
 
 A tenant then orders `Misogynetes` in the dashboard and names one of its
 clusters. In that cluster, in a namespace where a pod does not get its image:
@@ -462,6 +467,9 @@ mode and what happens when the webhook breaks. The lab is also
 `misogynectl` in your browser on a simulated cluster.
 
 ## Install
+
+[INSTALL.md](INSTALL.md) describes every way: `misogynectl` on your computer, the
+webhook on any Kubernetes, and the applications in Cozystack. In short:
 
 As a kubectl plugin, with [krew](https://krew.sigs.k8s.io/):
 

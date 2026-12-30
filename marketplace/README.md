@@ -17,8 +17,11 @@ its tag is its version. The first release with a catalog is v0.4.0.
 
 ```bash
 cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
-cozypkg add misogynetes.apps
 ```
+
+Then create a `Package`, which offers the applications to the tenants.
+[INSTALL.md](../INSTALL.md#connect-the-catalog-administrator) has its manifest,
+the programs that `tap` needs, and the reason not to use `cozypkg add`.
 
 `tap` does not verify signatures. The artifact and the image of the lab are
 signed by the release workflow, without a key, so you can check them yourself:
@@ -29,7 +32,8 @@ cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-To update, run `tap` again with the new tag.
+To update, run `tap` again with the new tag, and check that the platform has
+downloaded it, as described in [INSTALL.md](../INSTALL.md#update).
 
 ## Install the webhook
 
@@ -142,7 +146,8 @@ cluster.
 
 `MisogynetesLab` and `MisogynetesHandbook` need no values. Set `host` to
 publish them under a name of your own, with a certificate from cert-manager.
-Without it, forward the port of the Service, here for a lab called `demo`:
+Without it, an administrator of the platform can forward the port of the
+Service, which the roles of a tenant do not allow. For a lab called `demo`:
 
 ```bash
 kubectl -n tenant-example port-forward service/misogynetes-lab-demo 8080:80

@@ -317,6 +317,9 @@ def main() -> None:
                 except Broken:
                     say(True, f"{check.__name__} notices {what}")
                 shutil.rmtree(copy)
+    docs = subprocess.run([sys.executable, str(HERE / "check-docs.py")], capture_output=True, text=True, check=False)
+    print(docs.stdout + docs.stderr, end="")
+    say(docs.returncode == 0, "every command in the installation pages names the released version")
     sys.exit(f"{failed} failed" if failed else 0)
 
 

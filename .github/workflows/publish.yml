@@ -114,3 +114,15 @@ jobs:
           cosign sign --yes "$CATALOG@$digest"
           cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$CATALOG@$digest" > /dev/null
           echo "\`$CATALOG:$TAG\` \`$digest\`, published and signed" >> "$GITHUB_STEP_SUMMARY"
+
+  charts:
+    # The same charts for a Kubernetes without Cozystack.
+    needs: publish
+    if: inputs.tag != 'dev'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/charts.yml
+    with:
+      tag: ${{ inputs.tag }}
