@@ -1,0 +1,42 @@
+# The catalog of Misogynetes. The unit of installation is this repository:
+# one OCI artifact, whose tag is its version.
+#
+# There is one variant. An artifact is called <source>-<variant>-<component>,
+# and the references in the ApplicationDefinitions and in the workbench are
+# made of these names.
+apiVersion: cozystack.io/v1alpha1
+kind: PackageSource
+metadata:
+  name: misogynetes.apps
+spec:
+  sourceRef:
+    kind: OCIRepository
+    name: misogynetes
+    namespace: cozy-system
+    path: /
+  variants:
+    - name: default
+      dependsOn:
+        # Has the CRD of the ApplicationDefinitions in misogynetes-rd.
+        - cozystack.cozystack-engine
+      components:
+        # Without an install block a component is published and not installed:
+        # tenants order the applications from the catalog.
+        - name: misogynetes
+          path: apps/misogynetes
+        - name: misogynetes-handbook
+          path: apps/misogynetes-handbook
+        - name: misogynetes-lab
+          path: apps/misogynetes-lab
+        - name: misogynetes-workbench
+          path: apps/misogynetes-workbench
+        # The chart that the misogynetes application installs into a tenant
+        # Kubernetes cluster: charts/misogynetes of the repository.
+        - name: misogynetes-webhook
+          path: system/misogynetes-webhook
+        # The catalog entries themselves are installed once.
+        - name: misogynetes-rd
+          path: system/misogynetes-rd
+          install:
+            namespace: cozy-system
+            releaseName: misogynetes-rd
