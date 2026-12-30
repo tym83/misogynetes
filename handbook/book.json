@@ -4,6 +4,7 @@
   "chapters": [
     {"slug": "index", "title": "A punishment", "source": "README.md", "sections": ["", "How she behaves (in his head)"]},
     {"slug": "install", "title": "Install", "source": "README.md", "sections": ["Install", "It never breaks anything"]},
+    {"slug": "everywhere", "title": "Install in a cluster or in Cozystack", "source": "INSTALL.md"},
     {"slug": "nail", "title": "It's not about the nail", "source": "README.md", "sections": ["It's not about the nail"]},
     {"slug": "watcher", "title": "She comes running", "source": "README.md", "sections": ["She comes running", "We need to talk"]},
     {"slug": "memory", "title": "What she remembers", "source": "README.md", "sections": ["She remembers", "\"Who is she?\"", "Other admins"]},
