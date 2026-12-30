@@ -443,7 +443,7 @@ clusters of its tenants, together with the handbook and a lab with six
 exercises. An administrator connects the catalog once, starting with v0.4.0:
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
 ```
 
 and creates a `Package`, as [INSTALL.md](INSTALL.md#connect-the-catalog-administrator)

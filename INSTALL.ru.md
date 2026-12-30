@@ -68,11 +68,11 @@ cd - && export PATH="$HOME/.local/bin:$PATH"
 Это делают один раз для всей платформы, с kubeconfig её администратора:
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
 ```
 
 ```text
-Tapped oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+Tapped oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
   OCIRepository/tap-misogynetes-catalog
   PackageSource/misogynetes.apps
 Tapping installs nothing. Install an app with:
@@ -122,7 +122,7 @@ Enter здесь означает согласие. На платформе бе
 Команда `tap` не проверяет подписи. Каталог подписан тем процессом GitHub Actions, который его собрал, и до подключения подпись можно проверить программой [cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
 
 ```bash
-cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.1 \
+cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.2 \
   --certificate-identity https://github.com/tym83/misogynetes/.github/workflows/publish.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -204,7 +204,7 @@ kubectl -n cozy-system get ocirepository tap-misogynetes-catalog \
 ```
 
 ```text
-v0.4.1
+v0.4.2
 sha256:b634afbf7c010f17556c22ed30e9fb237cda75de69367a7a3fa703b2eba035bb
 ```
 
@@ -236,7 +236,7 @@ cozypkg untap misogynetes.apps
 ### Установить вебхук
 
 ```bash
-helm install misogynetes oci://ghcr.io/tym83/charts/misogynetes --version 0.4.1 \
+helm install misogynetes oci://ghcr.io/tym83/charts/misogynetes --version 0.4.2 \
   --namespace misogynetes --create-namespace --wait
 ```
 
@@ -283,9 +283,9 @@ kubectl -n shop scale deployment web --replicas=3
 ### Установить документацию и упражнения
 
 ```bash
-helm install handbook oci://ghcr.io/tym83/charts/misogynetes-handbook --version 0.4.1 \
+helm install handbook oci://ghcr.io/tym83/charts/misogynetes-handbook --version 0.4.2 \
   --namespace misogynetes-docs --create-namespace --wait
-helm install lab oci://ghcr.io/tym83/charts/misogynetes-lab --version 0.4.1 \
+helm install lab oci://ghcr.io/tym83/charts/misogynetes-lab --version 0.4.2 \
   --namespace misogynetes-docs --wait
 kubectl -n misogynetes-docs port-forward service/lab 8080:80
 ```
@@ -311,7 +311,7 @@ kubectl delete namespace misogynetes misogynetes-docs
 Если вы пользуетесь [krew](https://krew.sigs.k8s.io/), менеджером плагинов для kubectl, он сам выберет нужный архив и проверит его контрольную сумму:
 
 ```bash
-kubectl krew install --manifest-url=https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn.yaml
+kubectl krew install --manifest-url=https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn.yaml
 kubectl misogyn version --client
 ```
 
@@ -324,17 +324,17 @@ kubectl misogyn version --client
 ```bash
 OS=linux ARCH=amd64
 cd "$(mktemp -d)"
-curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn-v0.4.1-$OS-$ARCH.tar.gz
-curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn.yaml
-grep -A1 "misogyn-v0.4.1-$OS-$ARCH.tar.gz" misogyn.yaml
-sha256sum misogyn-v0.4.1-$OS-$ARCH.tar.gz   # on macOS: shasum -a 256
+curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn-v0.4.2-$OS-$ARCH.tar.gz
+curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn.yaml
+grep -A1 "misogyn-v0.4.2-$OS-$ARCH.tar.gz" misogyn.yaml
+sha256sum misogyn-v0.4.2-$OS-$ARCH.tar.gz   # on macOS: shasum -a 256
 ```
 
 Контрольные суммы записаны в манифесте для krew. Сравните два значения, которые вывели последние команды, и, если они совпадают, распакуйте программу:
 
 ```bash
 mkdir -p ~/.local/bin
-tar -xzf misogyn-v0.4.1-$OS-$ARCH.tar.gz
+tar -xzf misogyn-v0.4.2-$OS-$ARCH.tar.gz
 install kubectl-misogyn ~/.local/bin/misogynectl
 cd - && export PATH="$HOME/.local/bin:$PATH"
 misogynectl version --client

@@ -2,7 +2,7 @@
 # others, so what kind of entry it is, is said with tags.
 name: misogynetes
 ociRef: oci://ghcr.io/tym83/misogynetes/catalog
-version: v0.4.1
+version: v0.4.2
 description: Webhook that wants to be heard before you fix things, with a handbook and browser labs
 homepage: https://github.com/tym83/misogynetes
 maintainer: tym83

@@ -93,4 +93,4 @@ jobs:
       - run: cd handbook && go vet ./... && go test ./...
       - run: tools/install-cozypkg.sh "$RUNNER_TEMP/bin"
       - run: pip install --quiet pyyaml==6.0.3
-      - run: PATH="$RUNNER_TEMP/bin:$PATH" python3 marketplace/tools/check.py
+      - run: PATH="$RUNNER_TEMP/bin:$PATH" make -C marketplace check
