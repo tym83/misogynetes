@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -40,6 +41,9 @@ func TestLinks(t *testing.T) {
 			to, id, _ := strings.Cut(m[1], "#")
 			if strings.Contains(to, "://") || to == "../lab/" {
 				continue
+			}
+			if plain, err := url.PathUnescape(id); err == nil {
+				id = plain // a link to a Russian heading is percent-encoded
 			}
 			target, ok := pages[to]
 			if !ok {
