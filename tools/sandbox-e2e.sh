@@ -14,7 +14,8 @@
 #   lab        install the lab and fetch the program from it
 #   workbench  install the workbench with all its parts, and delete it
 #
-#   clean      delete what the steps made, except the installed applications
+#   clean      delete the artifacts and the files of the lab, once the
+#              applications are uninstalled
 #
 # TARGET_KUBECONFIG is an admin kubeconfig of the tenant Kubernetes cluster
 # CLUSTER; tools/sandbox-target.sh makes a stand-in for one. SITE is the output
@@ -228,8 +229,12 @@ workbench() {
 
 clean() {
   step "clean"
-  k get configmap,pod,service,externalartifact -l "$label" -o name
-  k delete pod,service -l "$label" # the applications keep their ConfigMaps and artifacts
+  if [ -n "$(left helmrelease "$name-")" ]; then
+    # Flux reads the chart again at every reconciliation of the release.
+    echo "kept: $name-artifacts and what it serves, because an application is installed from it"
+    return
+  fi
+  k delete pod,service,externalartifact,configmap -l "$label"
 }
 
 for s in "${@:-artifacts app faults handbook lab workbench}"; do
