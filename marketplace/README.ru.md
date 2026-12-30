@@ -15,8 +15,17 @@
 
 ```bash
 cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
-cozypkg add misogynetes.apps
+kubectl apply -f - <<EOF
+apiVersion: cozystack.io/v1alpha1
+kind: Package
+metadata:
+  name: misogynetes.apps
+spec:
+  variant: default
+EOF
 ```
+
+Для команды `tap` нужна программа `flux`. Заказывать приложения из подключённого каталога может роль `super-admin` тенанта. Как установить обе программы и чего ждать от `cozypkg add`, рассказывает [инструкция по установке](../INSTALL.ru.md).
 
 Команда `tap` подписи не проверяет. Каталог и образ с упражнениями подписывает workflow релиза, постоянный ключ для этого не нужен, а проверить подпись можно самостоятельно:
 
