@@ -1,0 +1,26 @@
+## @param {string} [cluster] - Name of the tenant Kubernetes cluster for the webhook. Empty: no webhook.
+cluster: ""
+
+## @param {bool} lab=true - Install the lab.
+lab: true
+
+## @param {bool} handbook=true - Install the handbook.
+handbook: true
+
+## @param {string} [labHost] - Host name of the lab. Empty: only a Service.
+labHost: ""
+
+## @param {string} [handbookHost] - Host name of the handbook. Empty: only a Service.
+handbookHost: ""
+
+## @param {bool} tls=true - Ask cert-manager for certificates for the hosts.
+tls: true
+
+## @param {string} [ingressClassName] - Ingress class. Empty: the one of the tenant.
+ingressClassName: ""
+
+## @param {string} artifactPrefix - Start of the names of this catalog's artifacts.
+artifactPrefix: misogynetes-apps-default
+
+## @param {string} artifactNamespace=cozy-system - Namespace of the artifacts.
+artifactNamespace: cozy-system

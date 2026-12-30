@@ -17,14 +17,10 @@ limitations under the License.
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"os/signal"
-	"path/filepath"
 	"strconv"
-	"syscall"
 	"time"
 )
 
@@ -39,37 +35,6 @@ const (
 	maxDepth = 2
 )
 
-// resolveKubectl finds the real kubectl and refuses one that is misogynectl
-// itself, which would only call itself forever.
-func resolveKubectl() (string, error) {
-	name := os.Getenv("MISOGYNETES_KUBECTL")
-	if name == "" {
-		name = "kubectl"
-	}
-	if d, _ := strconv.Atoi(os.Getenv(depthVar)); d >= maxDepth {
-		return "", fmt.Errorf("%q runs misogynectl again (%s=%d); set MISOGYNETES_KUBECTL to the real kubectl", name, depthVar, d)
-	}
-	path, err := exec.LookPath(name)
-	if err != nil {
-		return "", err
-	}
-	if self, err := os.Executable(); err == nil && sameFile(self, path) {
-		return "", fmt.Errorf("%q is misogynectl itself; set MISOGYNETES_KUBECTL to the real kubectl", path)
-	}
-	return path, nil
-}
-
-func sameFile(a, b string) bool {
-	ai, err1 := os.Stat(a)
-	bi, err2 := os.Stat(b)
-	if err1 == nil && err2 == nil {
-		return os.SameFile(ai, bi)
-	}
-	ra, err1 := filepath.EvalSymlinks(a)
-	rb, err2 := filepath.EvalSymlinks(b)
-	return err1 == nil && err2 == nil && ra == rb
-}
-
 // kubectlCommand prepares kubectl with the given arguments, passing its
 // own depth on so a loop through the PATH is caught.
 func kubectlCommand(kubectl string, args []string) *exec.Cmd {
@@ -79,44 +44,6 @@ func kubectlCommand(kubectl string, args []string) *exec.Cmd {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.WaitDelay = waitDelay
 	return cmd
-}
-
-// execute runs kubectl to the end and returns its exit code, the way a shell
-// reports it: 128+n when a signal killed it. SIGINT, SIGTERM and SIGHUP sent
-// to misogynectl are passed on to kubectl, and she waits for it to finish
-// rather than dying first, so what she has to write down still gets
-// written. The error is set only when kubectl could not be run at all.
-func execute(cmd *exec.Cmd) (int, error) {
-	sigs := make(chan os.Signal, 4)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	defer signal.Stop(sigs)
-	if err := cmd.Start(); err != nil {
-		return 1, err
-	}
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		for {
-			select {
-			case s := <-sigs:
-				_ = cmd.Process.Signal(s)
-			case <-done:
-				return
-			}
-		}
-	}()
-	err := cmd.Wait()
-	if cmd.ProcessState == nil {
-		return 1, err
-	}
-	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-		return 128 + int(ws.Signal()), nil
-	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return exit.ExitCode(), nil
-	}
-	return cmd.ProcessState.ExitCode(), nil // also after exec.ErrWaitDelay
 }
 
 // wrapperError reports a problem of misogynectl itself, as it is: never

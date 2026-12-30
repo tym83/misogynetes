@@ -43,7 +43,8 @@ quietFor: 5m
 serviceAccounts: false
 
 # Silence her without uninstalling: every request is allowed, nothing said.
-off: false
+# Keep the quotes in a values file: YAML 1.1 reads a bare off as false.
+"off": false
 
 image:
   repository: ghcr.io/tym83/misogynetes-webhook

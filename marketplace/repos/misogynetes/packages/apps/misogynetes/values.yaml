@@ -1,0 +1,23 @@
+## @param {string} cluster - Name of the tenant Kubernetes cluster in this
+## namespace, as it is called in the dashboard. Required.
+cluster: ""
+
+## @param {bool} silent=false - Silence her without uninstalling her.
+silent: false
+
+## @param {bool} serviceAccounts=false - Service accounts hear her too (Argo CD, Flux).
+serviceAccounts: false
+
+## @param {string} quietFor=5m - How long she keeps quiet to the same person about the
+## same namespace in warn mode.
+quietFor: 5m
+
+## @param {int} timeoutSeconds=3 - How long the API server waits for her, at
+## most, before it goes on without her.
+timeoutSeconds: 3
+
+## @param {string} artifactPrefix - Start of the names of this catalog's artifacts.
+artifactPrefix: misogynetes-apps-default
+
+## @param {string} artifactNamespace=cozy-system - Namespace of the artifacts.
+artifactNamespace: cozy-system

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: misogynetes-lab
+description: Browser exercises with misogynectl on a simulated cluster
+icon: /logos/misogynetes-lab.svg
+type: application
+version: 0.0.0 # stage.sh sets it to the version of the catalog

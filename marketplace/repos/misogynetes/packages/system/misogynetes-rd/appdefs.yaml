@@ -1,0 +1,55 @@
+# What the catalog shows about the applications. The schemas are not here:
+# gen-appdefs.py takes them from the values.schema.json of the charts.
+packageSource: misogynetes.apps
+variant: default
+artifactNamespace: cozy-system
+
+apps:
+  - component: misogynetes
+    kind: Misogynetes
+    plural: misogynetes
+    singular: misogynetes
+    dashboard:
+      singular: Misogynetes
+      plural: Misogynetes
+      category: Satire
+      description: Shares what is wrong in a namespace; refuses changes only where you label it for that
+      tags: [satire, kubernetes, admission-webhook]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "cluster"], ["spec", "silent"], ["spec", "serviceAccounts"], ["spec", "quietFor"], ["spec", "timeoutSeconds"]]
+
+  - component: misogynetes-handbook
+    kind: MisogynetesHandbook
+    plural: misogynetes-handbooks
+    singular: misogynetes-handbook
+    dashboard:
+      singular: Misogynetes Handbook
+      plural: Misogynetes Handbooks
+      category: Satire
+      description: Documentation of Misogynetes, served next to it
+      tags: [satire, documentation]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "tls"], ["spec", "labURL"]]
+
+  - component: misogynetes-lab
+    kind: MisogynetesLab
+    plural: misogynetes-labs
+    singular: misogynetes-lab
+    dashboard:
+      singular: Misogynetes Lab
+      plural: Misogynetes Labs
+      category: Satire
+      description: Six exercises with misogynectl in the browser, on a simulated cluster
+      tags: [satire, education, kubernetes, lab]
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "tls"], ["spec", "replicas"]]
+
+  - component: misogynetes-workbench
+    kind: MisogynetesWorkbench
+    plural: misogynetes-workbenches
+    singular: misogynetes-workbench
+    dashboard:
+      singular: Misogynetes Workbench
+      plural: Misogynetes Workbenches
+      category: Satire
+      description: The webhook, the handbook and the lab as one application
+      tags: [satire, environment, meta, education]
+      weight: 10
+      keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "cluster"], ["spec", "lab"], ["spec", "handbook"], ["spec", "labHost"], ["spec", "handbookHost"]]

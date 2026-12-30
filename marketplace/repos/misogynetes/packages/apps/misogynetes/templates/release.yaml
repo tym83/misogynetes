@@ -1,0 +1,47 @@
+{{- if not .Values.cluster }}
+{{- fail "misogynetes: set cluster to the name of a Kubernetes cluster in this tenant" }}
+{{- end }}
+{{- $target := printf "kubernetes-%s" .Values.cluster }}
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: {{ .Release.Name }}-webhook
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.Version | replace "+" "_" | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    # The controllers for the releases of tenants take it, as for Cozystack's own.
+    sharding.fluxcd.io/key: tenants
+    {{- /* A Kubernetes application that is being deleted suspends and deletes
+         the releases with this label first, so this one does not wait for an
+         API server that is gone. */}}
+    cozystack.io/target-cluster-name: {{ $target }}
+spec:
+  interval: 5m
+  timeout: 10m
+  # Every instance has a release and a namespace of its own in the cluster.
+  releaseName: {{ .Release.Name }}
+  targetNamespace: {{ .Release.Name }}
+  storageNamespace: {{ .Release.Name }}
+  kubeConfig:
+    secretRef:
+      name: {{ $target }}-admin-kubeconfig
+      key: super-admin.svc
+  chartRef:
+    kind: ExternalArtifact
+    name: {{ .Values.artifactPrefix }}-misogynetes-webhook
+    namespace: {{ .Values.artifactNamespace }}
+  install:
+    createNamespace: true
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: -1
+  values:
+    # Quoted: YAML 1.1 reads a bare off as false.
+    "off": {{ .Values.silent }}
+    serviceAccounts: {{ .Values.serviceAccounts }}
+    quietFor: {{ .Values.quietFor | quote }}
+    timeoutSeconds: {{ .Values.timeoutSeconds }}

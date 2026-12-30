@@ -433,6 +433,34 @@ cluster, and can only read pods and namespaces. Warnings reach the same
 person about the same namespace at most once in 5 minutes. Details are in the
 [chart README](charts/misogynetes/README.md).
 
+## Install in Cozystack
+
+[Cozystack](https://cozystack.io) can install the webhook into the Kubernetes
+clusters of its tenants, together with the handbook and a lab with six
+exercises. An administrator connects the catalog once, starting with v0.4.0:
+
+```bash
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.0
+cozypkg add misogynetes.apps
+```
+
+A tenant then orders `Misogynetes` in the dashboard and names one of its
+clusters. In that cluster, in a namespace where a pod does not get its image:
+
+```text
+$ kubectl label namespace catalog-shop misogynetes.dev/mode=warn
+namespace/catalog-shop labeled
+$ kubectl -n catalog-shop scale deployment web --replicas=2
+Warning: Can I just tell you something? pod/web-7df98d4c4-r9d7z: it's ImagePullBackOff. And it never stops. 😔
+Warning: (she just wants to be heard: kubectl annotate namespace catalog-shop misogynetes.dev/heard-at=<now>. Misogynetes, a satire of misogynists.)
+deployment.apps/web scaled
+```
+
+The [catalog README](marketplace/README.md) has the settings, the `enforce`
+mode and what happens when the webhook breaks. The lab is also
+[on GitHub Pages](https://tym83.github.io/misogynetes/lab/): it runs
+`misogynectl` in your browser on a simulated cluster.
+
 ## Install
 
 As a kubectl plugin, with [krew](https://krew.sigs.k8s.io/):

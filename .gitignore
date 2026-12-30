@@ -5,3 +5,8 @@ _output/
 /misogynectl
 /kubectl-misogyn
 /misogynetes-webhook
+# the lab and the catalog
+node_modules/
+/lab/test/test-results/
+/_site/
+__pycache__/

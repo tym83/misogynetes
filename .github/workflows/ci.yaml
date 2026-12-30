@@ -55,3 +55,42 @@ jobs:
           head -n1 "$m" | grep -qx '# krew plugin manifest for `kubectl misogyn` v9.8.7.'
           if grep -i -e template -e placeholder -e 'sha256: "0*"' "$m"; then exit 1; fi
           if grep -E 'v[0-9]+\.[0-9]+\.[0-9]+' "$m" | grep -v v9.8.7; then exit 1; fi
+
+  lab:
+    runs-on: ubuntu-24.04 # Playwright has no browser for a newer one yet
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - run: lab/build.sh _output/lab
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
+        with:
+          package_json_file: lab/test/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: lab/test/pnpm-lock.yaml
+      - name: Every check fails for a wrong answer and passes for the right one
+        working-directory: lab/test
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm test
+
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the latest tag is the version of the webhook
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+      - run: cd handbook && go vet ./... && go test ./...
+      - run: tools/install-cozypkg.sh "$RUNNER_TEMP/bin"
+      - run: pip install --quiet pyyaml==6.0.3
+      - run: PATH="$RUNNER_TEMP/bin:$PATH" python3 marketplace/tools/check.py
