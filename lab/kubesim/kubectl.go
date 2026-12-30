@@ -113,7 +113,7 @@ func init() {
 		"apply": (*kubectl).apply, "create": (*kubectl).create, "delete": (*kubectl).del,
 		"scale": (*kubectl).scale, "set": (*kubectl).set, "rollout": (*kubectl).rollout,
 		"label": (*kubectl).label, "annotate": (*kubectl).annotate,
-		"config": (*kubectl).configure, "auth": (*kubectl).auth, "version": (*kubectl).version,
+		"config": (*kubectl).configure, "auth": (*kubectl).auth, fVersion: (*kubectl).version,
 	}
 }
 

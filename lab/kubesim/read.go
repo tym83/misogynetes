@@ -465,7 +465,7 @@ func (k *kubectl) logs() error {
 	name := k.words[0]
 	resource, rest, typed := strings.Cut(name, "/")
 	if !typed {
-		resource, rest = "pods", name
+		resource, rest = resPods, name
 	}
 	o, err := k.one("get", resource, rest)
 	if err != nil {
@@ -553,7 +553,7 @@ func (k *kubectl) raw(path string) error {
 		}
 		pods = append(pods, map[string]any{"podRef": map[string]any{fName: p.name(), fNamespace: p.ns()}, "volume": volumes})
 	}
-	b, err := json.Marshal(map[string]any{"node": map[string]any{"nodeName": node}, "pods": pods})
+	b, err := json.Marshal(map[string]any{"node": map[string]any{"nodeName": node}, resPods: pods})
 	if err != nil {
 		return fmt.Errorf("cannot encode the answer: %w", err)
 	}

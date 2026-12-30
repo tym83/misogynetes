@@ -34,14 +34,14 @@ import (
 func resolveKubectl() (string, error) {
 	name := os.Getenv("MISOGYNETES_KUBECTL")
 	if name == "" {
-		name = "kubectl"
+		name = kubectlName
 	}
 	if d, _ := strconv.Atoi(os.Getenv(depthVar)); d >= maxDepth {
 		return "", fmt.Errorf("%q runs misogynectl again (%s=%d); set MISOGYNETES_KUBECTL to the real kubectl", name, depthVar, d)
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("cannot find the real kubectl: %w", err)
 	}
 	if self, err := os.Executable(); err == nil && sameFile(self, path) {
 		return "", fmt.Errorf("%q is misogynectl itself; set MISOGYNETES_KUBECTL to the real kubectl", path)
@@ -51,7 +51,7 @@ func resolveKubectl() (string, error) {
 
 func sameFile(a, b string) bool {
 	ai, err1 := os.Stat(a)
-	bi, err2 := os.Stat(b)
+	bi, err2 := os.Stat(b) //nolint:gosec // the kubectl that the user has in the PATH or names
 	if err1 == nil && err2 == nil {
 		return os.SameFile(ai, bi)
 	}
@@ -70,7 +70,7 @@ func execute(cmd *exec.Cmd) (int, error) {
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(sigs)
 	if err := cmd.Start(); err != nil {
-		return 1, err
+		return 1, fmt.Errorf("cannot start kubectl: %w", err)
 	}
 	done := make(chan struct{})
 	defer close(done)
@@ -86,13 +86,12 @@ func execute(cmd *exec.Cmd) (int, error) {
 	}()
 	err := cmd.Wait()
 	if cmd.ProcessState == nil {
-		return 1, err
+		return 1, fmt.Errorf("cannot wait for kubectl: %w", err)
 	}
 	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 		return 128 + int(ws.Signal()), nil
 	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		return exit.ExitCode(), nil
 	}
 	return cmd.ProcessState.ExitCode(), nil // also after exec.ErrWaitDelay

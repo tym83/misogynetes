@@ -182,8 +182,8 @@ func (k *kubectl) admit(kind kindInfo, ch change) {
 		return
 	}
 	review := map[string]any{fAPIVersion: "admission.k8s.io/v1", fKind: "AdmissionReview", "request": map[string]any{
-		fUID: strconv.Itoa(k.c.next()), fKind: map[string]any{"group": kind.group, "version": kind.version, fKind: kind.kind},
-		"resource":    map[string]any{"group": kind.group, "version": kind.version, "resource": resource},
+		fUID: strconv.Itoa(k.c.next()), fKind: map[string]any{"group": kind.group, fVersion: kind.version, fKind: kind.kind},
+		"resource":    map[string]any{"group": kind.group, fVersion: kind.version, "resource": resource},
 		"subResource": ch.sub, fName: subject.name(), fNamespace: subject.ns(), "operation": ch.op,
 		"userInfo": map[string]any{"username": k.flags.get("--as", "you"), "groups": []string{"system:authenticated"}},
 		"object":   ch.obj, "oldObject": ch.old, "dryRun": k.dryRun() != "",

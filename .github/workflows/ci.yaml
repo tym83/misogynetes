@@ -57,7 +57,7 @@ jobs:
           if grep -E 'v[0-9]+\.[0-9]+\.[0-9]+' "$m" | grep -v v9.8.7; then exit 1; fi
 
   lab:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright has no browser for a newer one yet
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

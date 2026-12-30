@@ -318,7 +318,7 @@ func (c *cluster) scaleSet(rs object, want int, now time.Time) {
 // readyCount is 1 for a pod that is ready, and 0 for any other.
 func readyCount(p object) int {
 	for _, cond := range items(p.dig(fStatus, fConditions)) {
-		if cond.str("type") == condReady && cond.str(fStatus) == "True" {
+		if cond.str("type") == condReady && cond.str(fStatus) == condTrue {
 			return 1
 		}
 	}
@@ -376,7 +376,7 @@ func (c *cluster) runPod(p object, now time.Time) {
 	}
 	condition := "False"
 	if ready {
-		condition = "True"
+		condition = condTrue
 	}
 	p.put(normal(map[string]any{
 		"phase": phase, "startTime": stamp(started), "containerStatuses": statuses,
@@ -432,7 +432,7 @@ func (c *cluster) reportDeployment(d object) {
 		}
 	}
 	want := d.num(fSpec, fReplicas)
-	available, reason := "True", "MinimumReplicasAvailable"
+	available, reason := condTrue, "MinimumReplicasAvailable"
 	if ready < want-maxUnavailable(want) {
 		available, reason = "False", "MinimumReplicasUnavailable"
 	}

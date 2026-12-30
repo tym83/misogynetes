@@ -44,6 +44,10 @@ const (
 	fStartedAt    = "startedAt"
 	kindConfigMap = "ConfigMap"
 	kindNode      = "Node"
+	condTrue      = "True"
+	fVersion      = "version"
+	resPods       = "pods"
+	groupApps     = "apps"
 	condReady     = "Ready" // a condition of pods, and the status of a node
 	none          = "<none>"
 
@@ -210,7 +214,7 @@ func (k kindInfo) singular() string {
 }
 
 var kinds = []kindInfo{
-	{kind: kindPod, resource: "pods", version: "v1", short: []string{"po"}},
+	{kind: kindPod, resource: resPods, version: "v1", short: []string{"po"}},
 	{kind: kindService, resource: "services", version: "v1", short: []string{"svc"}},
 	{kind: kindConfigMap, resource: "configmaps", version: "v1", short: []string{"cm"}},
 	{kind: kindSecret, resource: "secrets", version: "v1"},
@@ -218,10 +222,10 @@ var kinds = []kindInfo{
 	{kind: kindClaim, resource: "persistentvolumeclaims", version: "v1", short: []string{"pvc"}},
 	{kind: kindNode, resource: "nodes", version: "v1", short: []string{"no"}, cluster: true},
 	{kind: kindNamespace, resource: "namespaces", version: "v1", short: []string{"ns"}, cluster: true},
-	{kind: kindDeployment, resource: "deployments", group: "apps", version: "v1", short: []string{"deploy"}},
-	{kind: kindReplicaSet, resource: "replicasets", group: "apps", version: "v1", short: []string{"rs"}},
-	{kind: "StatefulSet", resource: "statefulsets", group: "apps", version: "v1", short: []string{"sts"}},
-	{kind: "DaemonSet", resource: "daemonsets", group: "apps", version: "v1", short: []string{"ds"}},
+	{kind: kindDeployment, resource: "deployments", group: groupApps, version: "v1", short: []string{"deploy"}},
+	{kind: kindReplicaSet, resource: "replicasets", group: groupApps, version: "v1", short: []string{"rs"}},
+	{kind: "StatefulSet", resource: "statefulsets", group: groupApps, version: "v1", short: []string{"sts"}},
+	{kind: "DaemonSet", resource: "daemonsets", group: groupApps, version: "v1", short: []string{"ds"}},
 	{kind: "Job", resource: "jobs", group: "batch", version: "v1"},
 	{kind: "CronJob", resource: "cronjobs", group: "batch", version: "v1", short: []string{"cj"}},
 	{kind: "HorizontalPodAutoscaler", resource: "horizontalpodautoscalers", group: "autoscaling", version: "v2", short: []string{"hpa"}},
