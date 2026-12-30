@@ -1,1 +1,1 @@
-<!-- TODO ru: chapter "cozystack" of the handbook -->
+../../marketplace/README.ru.md
