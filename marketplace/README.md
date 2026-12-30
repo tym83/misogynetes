@@ -16,7 +16,7 @@ A cluster administrator does this once. The catalog is an OCI artifact, and
 its tag is its version. The first release with a catalog is v0.4.0.
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
 ```
 
 Then create a `Package`, which offers the applications to the tenants.
@@ -27,7 +27,7 @@ the programs that `tap` needs, and the reason not to use `cozypkg add`.
 signed by the release workflow, without a key, so you can check them yourself:
 
 ```bash
-cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.1 \
+cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.2 \
   --certificate-identity https://github.com/tym83/misogynetes/.github/workflows/publish.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

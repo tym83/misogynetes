@@ -4,8 +4,8 @@ description: Misogynetes, a punishment for misogynists, as an admission webhook.
 type: application
 # The release workflow sets both from the git tag; keep them at the latest
 # release here, so that a chart installed from the tree finds its image.
-version: 0.4.1
-appVersion: v0.4.1
+version: 0.4.2
+appVersion: v0.4.2
 home: https://github.com/tym83/misogynetes
 sources:
   - https://github.com/tym83/misogynetes

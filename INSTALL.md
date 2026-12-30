@@ -86,11 +86,11 @@ Each check has to print `OK`. Then `cozypkg --version` prints
 Do this once for the whole platform, with the kubeconfig of its administrator:
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
 ```
 
 ```text
-Tapped oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
+Tapped oci://ghcr.io/tym83/misogynetes/catalog:v0.4.2
   OCIRepository/tap-misogynetes-catalog
   PackageSource/misogynetes.apps
 Tapping installs nothing. Install an app with:
@@ -151,7 +151,7 @@ built it, and [cosign](https://docs.sigstore.dev/cosign/system_config/installati
 verifies that before you connect it:
 
 ```bash
-cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.1 \
+cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.2 \
   --certificate-identity https://github.com/tym83/misogynetes/.github/workflows/publish.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -243,7 +243,7 @@ kubectl -n cozy-system get ocirepository tap-misogynetes-catalog \
 ```
 
 ```text
-v0.4.1
+v0.4.2
 sha256:b634afbf7c010f17556c22ed30e9fb237cda75de69367a7a3fa703b2eba035bb
 ```
 
@@ -284,7 +284,7 @@ below ran on Kubernetes 1.38 in [kind](https://kind.sigs.k8s.io/).
 ### Install the webhook
 
 ```bash
-helm install misogynetes oci://ghcr.io/tym83/charts/misogynetes --version 0.4.1 \
+helm install misogynetes oci://ghcr.io/tym83/charts/misogynetes --version 0.4.2 \
   --namespace misogynetes --create-namespace --wait
 ```
 
@@ -335,9 +335,9 @@ shop` removes it.
 ### Install the handbook and the lab
 
 ```bash
-helm install handbook oci://ghcr.io/tym83/charts/misogynetes-handbook --version 0.4.1 \
+helm install handbook oci://ghcr.io/tym83/charts/misogynetes-handbook --version 0.4.2 \
   --namespace misogynetes-docs --create-namespace --wait
-helm install lab oci://ghcr.io/tym83/charts/misogynetes-lab --version 0.4.1 \
+helm install lab oci://ghcr.io/tym83/charts/misogynetes-lab --version 0.4.2 \
   --namespace misogynetes-docs --wait
 kubectl -n misogynetes-docs port-forward service/lab 8080:80
 ```
@@ -368,7 +368,7 @@ If you use [krew](https://krew.sigs.k8s.io/), the plugin manager of kubectl, it
 picks the right archive and verifies its checksum:
 
 ```bash
-kubectl krew install --manifest-url=https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn.yaml
+kubectl krew install --manifest-url=https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn.yaml
 kubectl misogyn version --client
 ```
 
@@ -382,10 +382,10 @@ and `ARCH` to `amd64` or `arm64`:
 ```bash
 OS=linux ARCH=amd64
 cd "$(mktemp -d)"
-curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn-v0.4.1-$OS-$ARCH.tar.gz
-curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.1/misogyn.yaml
-grep -A1 "misogyn-v0.4.1-$OS-$ARCH.tar.gz" misogyn.yaml
-sha256sum misogyn-v0.4.1-$OS-$ARCH.tar.gz   # on macOS: shasum -a 256
+curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn-v0.4.2-$OS-$ARCH.tar.gz
+curl -fsSLO https://github.com/tym83/misogynetes/releases/download/v0.4.2/misogyn.yaml
+grep -A1 "misogyn-v0.4.2-$OS-$ARCH.tar.gz" misogyn.yaml
+sha256sum misogyn-v0.4.2-$OS-$ARCH.tar.gz   # on macOS: shasum -a 256
 ```
 
 The checksums are in the manifest for krew. Compare the two values that the last
@@ -393,7 +393,7 @@ commands print, and if they are the same, unpack the program:
 
 ```bash
 mkdir -p ~/.local/bin
-tar -xzf misogyn-v0.4.1-$OS-$ARCH.tar.gz
+tar -xzf misogyn-v0.4.2-$OS-$ARCH.tar.gz
 install kubectl-misogyn ~/.local/bin/misogynectl
 cd - && export PATH="$HOME/.local/bin:$PATH"
 misogynectl version --client

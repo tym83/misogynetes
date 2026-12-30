@@ -44,12 +44,14 @@
       "default": ""
     },
     "artifactPrefix": {
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
       "type": "string",
       "description": "Start of the names of this catalog's artifacts.",
       "minLength": 1,
       "default": "misogynetes-apps-default"
     },
     "artifactNamespace": {
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
       "type": "string",
       "description": "Namespace of the artifacts.",
       "minLength": 1,

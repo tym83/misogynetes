@@ -30,8 +30,8 @@ spec:
       key: super-admin.svc
   chartRef:
     kind: ExternalArtifact
-    name: {{ .Values.artifactPrefix }}-misogynetes-webhook
-    namespace: {{ .Values.artifactNamespace }}
+    name: {{ printf "%s-misogynetes-webhook" .Values.artifactPrefix | quote }}
+    namespace: {{ .Values.artifactNamespace | quote }}
   install:
     createNamespace: true
     remediation:
