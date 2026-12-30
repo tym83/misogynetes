@@ -246,16 +246,9 @@ func kubectlRunner(kubectl string, allowed func(args []string) bool, maxOutput i
 		out, errOut := &capped{max: maxOutput}, &capped{max: 8 << 10}
 		cmd.Stdout, cmd.Stderr = out, errOut
 		cmd.WaitDelay = waitDelay
-		err := cmd.Run()
-		code := 0
-		if err != nil {
-			code = 1
-			if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() > 0 {
-				code = cmd.ProcessState.ExitCode()
-			}
-			if ctx.Err() != nil {
-				errOut.Write([]byte("\ncontext deadline exceeded"))
-			}
+		code := finish(cmd)
+		if code != 0 && ctx.Err() != nil {
+			errOut.Write([]byte("\ncontext deadline exceeded"))
 		}
 		return string(out.b), string(errOut.b), code
 	}
