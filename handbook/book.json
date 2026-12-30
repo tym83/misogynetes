@@ -1,0 +1,16 @@
+{
+  "title": "Misogynetes",
+  "repository": "https://github.com/tym83/misogynetes",
+  "chapters": [
+    {"slug": "index", "title": "A punishment", "source": "README.md", "sections": ["", "How she behaves (in his head)"]},
+    {"slug": "install", "title": "Install", "source": "README.md", "sections": ["Install", "It never breaks anything"]},
+    {"slug": "nail", "title": "It's not about the nail", "source": "README.md", "sections": ["It's not about the nail"]},
+    {"slug": "watcher", "title": "She comes running", "source": "README.md", "sections": ["She comes running", "We need to talk"]},
+    {"slug": "memory", "title": "What she remembers", "source": "README.md", "sections": ["She remembers", "\"Who is she?\"", "Other admins"]},
+    {"slug": "gift", "title": "What she wants", "source": "README.md", "sections": ["\"I don't need anything\"", "\"I'm almost ready, five minutes\""]},
+    {"slug": "server", "title": "Server mode", "source": "README.md", "sections": ["Server mode"]},
+    {"slug": "chart", "title": "The webhook chart", "source": "charts/misogynetes/README.md"},
+    {"slug": "cozystack", "title": "In Cozystack", "source": "marketplace/README.md"}
+  ],
+  "leftOut": ["README.md#License", "README.md#Install in Cozystack"]
+}
