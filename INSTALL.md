@@ -31,7 +31,8 @@ them.
 - Cozystack 1.7.1 or later. Earlier versions cannot connect a catalog this way.
   The commands on this page ran on 1.8.1.
 - To connect the catalog, a kubeconfig of the platform's administrator. To order
-  from it, access to a tenant is enough.
+  from it, the kubeconfig of a tenant, or the role `super-admin` in it. The role
+  `admin` covers only the applications that come with Cozystack.
 - For the webhook, a Kubernetes cluster that the tenant has ordered in Cozystack
   (the application `Kubernetes`). The handbook and the lab need no cluster.
 - Room for the applications: the webhook requests 10m of CPU and 32 MiB of memory
@@ -112,17 +113,19 @@ EOF
 kubectl wait package/misogynetes.apps --for=condition=Ready --timeout=5m
 ```
 
-The four applications are registered shortly after that:
+The API server of Cozystack then restarts to learn the new kinds, which takes up
+to three minutes. Wait until it lists them and the restart is over:
 
 ```bash
-kubectl get applicationdefinitions | grep misogynetes
+until kubectl api-resources --api-group=apps.cozystack.io 2>/dev/null | grep misogynetes; do sleep 5; done
+kubectl -n cozy-system rollout status deployment/cozystack-api
 ```
 
 ```text
-misogynetes                             12s
-misogynetes-handbook                    12s
-misogynetes-lab                         12s
-misogynetes-workbench                   12s
+misogynetes                 apps.cozystack.io/v1alpha1   true   Misogynetes
+misogynetes-handbooks       apps.cozystack.io/v1alpha1   true   MisogynetesHandbook
+misogynetes-labs            apps.cozystack.io/v1alpha1   true   MisogynetesLab
+misogynetes-workbenches     apps.cozystack.io/v1alpha1   true   MisogynetesWorkbench
 ```
 
 **Do not press Enter through the questions of `cozypkg add`.** The output above
@@ -204,22 +207,30 @@ kubectl -n tenant-example get tenantsecret kubernetes-apps-admin-kubeconfig \
   -o go-template='{{index .data "admin.conf" | base64decode}}' > apps.kubeconfig
 ```
 
-On Cozystack 1.7, write `secret` instead of `tenantsecret`. Then go to
-[Try the webhook](#try-the-webhook) and run its commands with
+Then go to [Try the webhook](#try-the-webhook) and run its commands with
 `export KUBECONFIG=$PWD/apps.kubeconfig`.
 
 ### Open the handbook and the lab
 
-Forward a port of the Service and open <http://localhost:8080>:
+Give a site a name of its own, which has to point to the ingress of your tenant.
+The administrator knows which names do:
+
+```bash
+kubectl -n tenant-example patch misogynetes-lab demo --type merge -p '{"spec":{"host":"lab.example.org"}}'
+```
+
+The site gets a certificate from cert-manager and is then at
+<https://lab.example.org>. The handbook takes a `host` in the same way.
+
+Without a name, only an administrator of the platform can look at a site, because
+the roles of a tenant do not include port forwarding:
 
 ```bash
 kubectl -n tenant-example port-forward service/misogynetes-lab-demo 8080:80
 ```
 
-The Service of the handbook is `misogynetes-handbook-demo`. To publish a site
-under a name of its own, set `host: lab.example.org` in its `spec`. It then gets
-an Ingress and a certificate from cert-manager, and the name has to point to the
-ingress of the tenant.
+The page is then at <http://localhost:8080>. The Service of the handbook is
+`misogynetes-handbook-demo`.
 
 ### Update
 
@@ -399,8 +410,15 @@ To remove it, delete `~/.local/bin/misogynectl`.
 **`cozypkg add` asks about Keycloak or another package you did not order.**
 Press Ctrl-C and create the `Package` from the manifest above. If you have
 answered the questions already, `kubectl get packages` shows what was created.
-Remove what your platform did not have before with `cozypkg del`, for example
-`cozypkg del cozystack.keycloak-operator cozystack.keycloak`.
+Delete what your platform did not have before, for example:
+
+```bash
+kubectl delete packages.cozystack.io cozystack.keycloak-operator cozystack.keycloak
+```
+
+Do not use `cozypkg del` for this. It also deletes every package that names
+Keycloak as a dependency, and one of them is `cozystack.cozystack-engine`, the
+core of the platform.
 
 **The catalog is connected, but the applications do not appear.** Look at the
 download, the catalog and the package, in this order:
@@ -414,16 +432,31 @@ kubectl get package misogynetes.apps
 The first one that is not `True` in the column `READY` says why in `STATUS`. If
 the package does not exist, only `tap` has run: create the `Package`.
 
-**The order does not become ready.** The reason is in the `HelmRelease` that
-Cozystack made from it:
+**`kubectl apply` answers `no matches for kind` or `the backend attempted to
+redirect this request`.** The API server of Cozystack is restarting, which it
+does whenever applications are added or removed. Try again after a few minutes.
+
+**An order is refused with `Forbidden`.** Your role in the tenant is not enough. The
+role `admin` covers only the applications that come with Cozystack; ask for
+`super-admin`, or use the kubeconfig of the tenant.
+
+**The order does not become ready.** Its conditions say why:
+
+```bash
+kubectl -n tenant-example get misogynetes.apps.cozystack.io demo -o jsonpath='{range .status.conditions[*]}{.type}={.status}: {.message}{"\n"}{end}'
+```
+
+**The order is ready, but nothing appears in the cluster.** Check the name in
+`cluster`. A wrong name does not make the order fail. An administrator sees the
+reason in the list of releases:
 
 ```bash
 kubectl -n tenant-example get helmreleases
 ```
 
-If the message says that the Secret `kubernetes-apps-admin-kubeconfig` is not
-found, `cluster` names a cluster that this tenant does not have, or one that is
-still being created.
+```text
+could not get KubeConfig secret 'tenant-example/kubernetes-apps-admin-kubeconfig'
+```
 
 **She says nothing.** She has nothing to say when all pods in the namespace are
 healthy. Otherwise check the label of the namespace and the pod of the webhook:

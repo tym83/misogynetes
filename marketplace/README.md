@@ -146,7 +146,8 @@ cluster.
 
 `MisogynetesLab` and `MisogynetesHandbook` need no values. Set `host` to
 publish them under a name of your own, with a certificate from cert-manager.
-Without it, forward the port of the Service, here for a lab called `demo`:
+Without it, an administrator of the platform can forward the port of the
+Service, which the roles of a tenant do not allow. For a lab called `demo`:
 
 ```bash
 kubectl -n tenant-example port-forward service/misogynetes-lab-demo 8080:80
