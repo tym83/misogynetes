@@ -237,7 +237,7 @@ export const exercises = [
     goal: 'The newsletter stopped after somebody deleted something in `prod`. Three backups are left and `ticket.txt` has the time. Let her remember what it was, put back only that, and then ask her to forget.',
     steps: [
       'Run `cat ticket.txt` and `misogynectl remember`. She keeps the kind, the name, the cluster and the time of every deletion that went through her.',
-      'Apply the one file that fits, for example `misogynectl apply -f backup/heron.yaml`.',
+      'Apply the one file that fits: `misogynectl apply -f backup/NAME.yaml`.',
       'Run `misogynectl forgive-me`. It erases all her deletions, so do it last.',
     ],
     files: Object.fromEntries(['courier', 'heron', 'magpie'].map((n) => [`backup/${n}.yaml`, app(n)])),
