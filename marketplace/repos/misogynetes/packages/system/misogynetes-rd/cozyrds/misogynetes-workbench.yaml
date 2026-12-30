@@ -18,6 +18,7 @@ spec:
       kind: ExternalArtifact
       name: misogynetes-apps-default-misogynetes-workbench
       namespace: cozy-system
+    waitStrategy: legacy
   dashboard:
     singular: Misogynetes Workbench
     plural: Misogynetes Workbenches

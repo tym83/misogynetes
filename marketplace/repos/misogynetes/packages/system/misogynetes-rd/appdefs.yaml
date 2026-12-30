@@ -6,6 +6,7 @@ artifactNamespace: cozy-system
 
 apps:
   - component: misogynetes
+    makesReleases: true
     kind: Misogynetes
     plural: misogynetes
     singular: misogynetes
@@ -42,6 +43,7 @@ apps:
       keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "tls"], ["spec", "replicas"]]
 
   - component: misogynetes-workbench
+    makesReleases: true
     kind: MisogynetesWorkbench
     plural: misogynetes-workbenches
     singular: misogynetes-workbench
