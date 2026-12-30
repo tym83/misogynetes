@@ -21,7 +21,7 @@ spec:
   dashboard:
     singular: Misogynetes Lab
     plural: Misogynetes Labs
-    category: Satire
+    category: Kubernetes Distributions
     description: Six exercises with misogynectl in the browser, on a simulated cluster
     tags:
     - satire

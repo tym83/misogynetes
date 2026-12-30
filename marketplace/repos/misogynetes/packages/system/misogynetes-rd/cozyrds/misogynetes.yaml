@@ -22,7 +22,7 @@ spec:
   dashboard:
     singular: Misogynetes
     plural: Misogynetes
-    category: Satire
+    category: Kubernetes Distributions
     description: Shares what is wrong in a namespace; refuses changes only where you label it for that
     tags:
     - satire
