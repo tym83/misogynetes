@@ -7,11 +7,14 @@ test.beforeEach(({ page }) => { lab = new Lab(page); });
 test.afterEach(() => { expect(lab.problems).toEqual([]); });
 
 // insist types a command until she runs it: in a mood she refuses some, and
-// says so with exit code 1.
+// says so with exit code 1. It returns all that she said on the way: a warning
+// comes once, and it can come with a refusal.
 async function insist(line) {
+  let all = '';
   for (let i = 0; i < 40; i++) {
     const out = await lab.run(line);
-    if (!out.includes('(exit code 1)')) return out;
+    all += out;
+    if (!out.includes('(exit code 1)')) return all;
   }
   throw new Error(`she never ran ${line}`);
 }
