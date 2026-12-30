@@ -14,14 +14,14 @@
 Каталог один раз подключает администратор кластера. Каталог — это OCI-артефакт, а его тег служит номером версии. Первый релиз с каталогом — v0.4.0.
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.0
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
 cozypkg add misogynetes.apps
 ```
 
 Команда `tap` подписи не проверяет. Каталог и образ с упражнениями подписывает workflow релиза, постоянный ключ для этого не нужен, а проверить подпись можно самостоятельно:
 
 ```bash
-cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.0 \
+cosign verify ghcr.io/tym83/misogynetes/catalog:v0.4.1 \
   --certificate-identity https://github.com/tym83/misogynetes/.github/workflows/publish.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

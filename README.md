@@ -440,7 +440,7 @@ clusters of its tenants, together with the handbook and a lab with six
 exercises. An administrator connects the catalog once, starting with v0.4.0:
 
 ```bash
-cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.0
+cozypkg tap oci://ghcr.io/tym83/misogynetes/catalog:v0.4.1
 cozypkg add misogynetes.apps
 ```
 
