@@ -90,6 +90,6 @@ instead. `kubectl exec` has no object to annotate; listen first.
 | `rules` | pods, services, configmaps, workloads and their `scale`, `pods/exec` | What counts as a fix. |
 | `quietFor` | `5m` | Warn-mode rate limit per person and namespace. |
 | `serviceAccounts` | `false` | Service accounts hear her too. |
-| `off` | `false` | Silence her without uninstalling. |
+| `off` | `false` | Silence her without uninstalling. In a values file the key needs quotes, `"off": true`. |
 | `certManager.enabled` | `false` | Use cert-manager for TLS; otherwise the chart generates a CA once and keeps it. |
 | `image.repository` / `.tag` | `ghcr.io/tym83/misogynetes-webhook` / appVersion | Image. |
