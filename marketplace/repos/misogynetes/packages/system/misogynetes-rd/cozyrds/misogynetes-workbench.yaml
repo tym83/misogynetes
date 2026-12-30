@@ -22,7 +22,7 @@ spec:
   dashboard:
     singular: Misogynetes Workbench
     plural: Misogynetes Workbenches
-    category: Satire
+    category: Kubernetes Distributions
     description: The webhook, the handbook and the lab as one application
     tags:
     - satire

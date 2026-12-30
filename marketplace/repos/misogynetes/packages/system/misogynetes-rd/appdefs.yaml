@@ -13,7 +13,7 @@ apps:
     dashboard:
       singular: Misogynetes
       plural: Misogynetes
-      category: Satire
+      category: Kubernetes Distributions
       description: Shares what is wrong in a namespace; refuses changes only where you label it for that
       tags: [satire, kubernetes, admission-webhook]
       keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "cluster"], ["spec", "silent"], ["spec", "serviceAccounts"], ["spec", "quietFor"], ["spec", "timeoutSeconds"]]
@@ -25,7 +25,7 @@ apps:
     dashboard:
       singular: Misogynetes Handbook
       plural: Misogynetes Handbooks
-      category: Satire
+      category: Kubernetes Distributions
       description: Documentation of Misogynetes, served next to it
       tags: [satire, documentation]
       keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "tls"], ["spec", "labURL"]]
@@ -37,7 +37,7 @@ apps:
     dashboard:
       singular: Misogynetes Lab
       plural: Misogynetes Labs
-      category: Satire
+      category: Kubernetes Distributions
       description: Six exercises with misogynectl in the browser, on a simulated cluster
       tags: [satire, education, kubernetes, lab]
       keysOrder: [["apiVersion"], ["kind"], ["metadata"], ["metadata", "name"], ["spec", "host"], ["spec", "tls"], ["spec", "replicas"]]
@@ -50,7 +50,7 @@ apps:
     dashboard:
       singular: Misogynetes Workbench
       plural: Misogynetes Workbenches
-      category: Satire
+      category: Kubernetes Distributions
       description: The webhook, the handbook and the lab as one application
       tags: [satire, environment, meta, education]
       weight: 10

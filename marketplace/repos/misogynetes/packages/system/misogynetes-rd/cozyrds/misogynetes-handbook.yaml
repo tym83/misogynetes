@@ -21,7 +21,7 @@ spec:
   dashboard:
     singular: Misogynetes Handbook
     plural: Misogynetes Handbooks
-    category: Satire
+    category: Kubernetes Distributions
     description: Documentation of Misogynetes, served next to it
     tags:
     - satire
